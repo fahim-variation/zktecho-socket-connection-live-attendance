@@ -25,6 +25,13 @@ const {
 } = require("./protocol");
 const logger = require("./logger");
 
+let LOG_DEVICE_POLLS = false;
+try {
+  LOG_DEVICE_POLLS = require("../config").logDevicePolls === true;
+} catch (_) {
+  /* config optional */
+}
+
 /** Normalize IPv4-mapped IPv6 addresses (e.g. '::ffff:192.168.50.33') to plain IPv4. */
 function normalizeIp(addr) {
   return String(addr || "").replace(/^::ffff:/, "");
@@ -72,6 +79,7 @@ class PushServer {
     this.offlineAfterSec = offlineAfterSec;
     this.showRawData = showRawData;
     this.devices = new Map(); // sn -> DeviceSession
+    this.deviceInfo = new Map(); // sn -> latest self-reported info (firmware, counts…)
     this.server = null;
     // Last device clock string seen in any OPLOG row (per SN), so scans in
     // LATER bodies (without OPLOG) still get the machine's verbatim time.
@@ -150,7 +158,20 @@ class PushServer {
     session.remote = remote;
     session.mode = null; // 'http' or 'line' — detected on first bytes
 
+    session.chunkNo = 0;
     socket.on("data", (chunk) => {
+      // Full, unfiltered record of everything the machine sent → logs/device-raw-*.log
+      session.chunkNo += 1;
+      // The scanner polls GET /iclock/getrequest every ~30s as a keepalive.
+      // Those fill the file with noise, so they are skipped unless
+      // config.logDevicePolls is true. Everything else is always recorded.
+      const isPoll =
+        session.chunkNo === 1 &&
+        /^GET \/iclock\/getrequest/i.test(chunk.slice(0, 40).toString("latin1"));
+      if (!isPoll || LOG_DEVICE_POLLS) {
+        logger.raw(`device ${remote} chunk#${session.chunkNo}`, chunk);
+      }
+
       if (session.mode === null) {
         const head = chunk.slice(0, 12).toString("latin1").toUpperCase();
         if (
@@ -354,6 +375,27 @@ class PushServer {
   }
 }
 
+/**
+ * Decode the machine's self-reported INFO string, e.g.
+ *   "Ver 8.0.4.4-20191016,55,41,63967,192.168.50.30,10,-1,0,0,101"
+ * Layout follows the ZKTeco ADMS push spec as understood here: firmware,
+ * enrolled users, enrolled fingerprints, stored attendance logs, device IP,
+ * fingerprint-algorithm version; the remaining columns are kept verbatim.
+ */
+function parseDeviceInfo(info) {
+  const p = decodeURIComponent(String(info)).split(",");
+  return {
+    firmware: (p[0] || "").replace(/^Ver\s*/i, ""),
+    users: Number(p[1]),
+    fingerprints: Number(p[2]),
+    storedLogs: Number(p[3]),
+    ip: p[4] || "",
+    fpAlgorithm: p[5] || "",
+    rest: p.slice(6),
+    raw: String(info),
+  };
+}
+
 /** tiny helper for logging */
 function records_bytes(buf) {
   return buf ? buf.length : 0;
@@ -517,6 +559,8 @@ class HttpAdmsHandler {
     //   C:DATA UPDATE  AttLog\tAll     → machine posts its entire ATTLOG
     //   C:DATA QUERY   AttLog\t...     → query by range
     if (/getrequest/i.test(req.path)) {
+      // The machine reports its own status on some polls: INFO=Ver…,users,fingers,logs,ip,…
+      if (query.INFO && sn) this.push.deviceInfo.set(sn, parseDeviceInfo(query.INFO));
       // send periodic log-pull (data freshness): every 6th poll (~3 min)
       this._pollCount = (this._pollCount || 0) + 1;
       let respondBody = "OK";
@@ -573,6 +617,9 @@ class HttpAdmsHandler {
       for (const r of records) {
         r.serialNumber = sn;
         r.deviceIp = (session.remote || "").split(":")[0];
+        r.deviceInfo = this.push.deviceInfo.get(sn) || null;
+        r.pushStamp = query.Stamp || query.stamp || "";
+        r.receivedAt = new Date().toISOString();
         r.eventType = "attendance";
         r.statusLabel = humanStatus(r.status);
         r.verifyModeLabel = humanVerifyMode(r.verifyMode);

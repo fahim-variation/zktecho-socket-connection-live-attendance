@@ -4,14 +4,19 @@ module.exports = {
   // Your F18 scanner: IP 192.168.50.33. In PUSH mode the DEVICE connects to us,
   // so this IP is only used to (a) verify incoming connections and (b) help you
   // cross-check the device's own network settings.
-  deviceIp: '192.168.50.33',
+  deviceIp: "192.168.50.33",
 
   // Only accept push connections from these IPs (empty array = accept any device).
   //   '192.168.50.33' → your real F18 scanner
   //   '192.168.50.25' → this PC's own IP (the local simulator connects via this
   //                     interface when the server is bound to bindIp)
   //   '127.0.0.1'     → REMOVE if you never test locally with 0.0.0.0 binding
-  allowedDeviceIps: ['192.168.50.33', '192.168.50.25', '127.18.0.1'],
+  allowedDeviceIps: [
+    "192.168.50.33",
+    "192.168.50.25",
+    "127.18.0.1",
+    "192.168.50.30",
+  ],
 
   // TCP port where the F18 device connects to push data (ZKTeco PUSH/ADMS default)
   // This is the SAME "Server Port / Communication Port" value you type into the
@@ -22,7 +27,7 @@ module.exports = {
   //   '192.168.50.25' → this PC's IP on the scanner's network (from `hostname -I`)
   //   '0.0.0.0'       → listen on ALL interfaces
   // NOTE: this must be an IP THIS PC owns — never the scanner's IP (.33).
-  bindIp: '192.168.50.25',
+  bindIp: "192.168.50.29",
 
   // ── API side ──────────────────────────────────────────────────────────────
   // WebSocket port where your API clients (and any dashboard) connect
@@ -41,12 +46,25 @@ module.exports = {
 
   prettyLog: true,
 
+  // Write every log line to ./logs/bridge-YYYY-MM-DD.log (scan records also go
+  // to ./logs/attendance-YYYY-MM-DD.log). Set false to log to console only.
+  logToFile: true,
+  logDir: "logs",
+
+  // Also write EVERYTHING the scanner sends (full request, query, body, hex) to
+  // ./logs/device-raw-YYYY-MM-DD.log — independent of showRawData above.
+  logRawDevice: true,
+
+  // The scanner sends a keepalive poll every ~30s. false = leave those out of
+  // device-raw-*.log (scans, handshakes and everything else are still logged).
+  logDevicePolls: false,
+
   // ── HR API integration ───────────────────────────────────────
   // Every accepted scan is forwarded as:
   //   GET {hrApi.url}?finger_id=<EmployeID>&in_out_time=<checkinTime>
   hrApi: {
     enabled: true,
-    url: 'https://hr.variationbd.com/api/attendnance',
+    url: "https://hr.variationbd.com/api/attendnance",
     timeoutMs: 10000,
   },
 };

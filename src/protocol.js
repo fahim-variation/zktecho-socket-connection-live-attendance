@@ -134,6 +134,13 @@ function parseAttLog(buffer, requestId) {
     // machine fault (dead RTC battery / unset clock), NOT real scan data.
     // So: small seconds (< 2020-01-01) or junk → mark it unreadable instead
     // of displaying fabricated 2000-era times. Rows with sane clocks pass through.
+    // F18 firmware (8.x ADMS) sends the time as a 24h STRING
+    // ("2026-12-20 15:03:49"); older firmware sends seconds since 2000-01-01.
+    // Take each row's OWN string when present — never borrow another row's.
+    const timeMatch = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(
+      (segs[1] || '').trim(),
+    );
+    const device24h = timeMatch ? `${timeMatch[1]} ${timeMatch[2]}` : undefined;
     const tSec = parseInt(segs[1], 10);
     let timestamp;
     // clockInvalid: the device's seconds field decodes to pre-2020 = broken RTC.
@@ -142,7 +149,9 @@ function parseAttLog(buffer, requestId) {
     let clockInvalid = false;
     // 631152000 = 2020-01-01. Anything earlier is a device RTC fault.
     const MIN_SANE_SEC = 631152000;
-    if (Number.isFinite(tSec) && tSec >= MIN_SANE_SEC) {
+    if (device24h) {
+      timestamp = new Date(`${timeMatch[1]}T${timeMatch[2]}Z`); // device-local, read via UTC
+    } else if (Number.isFinite(tSec) && tSec >= MIN_SANE_SEC) {
       timestamp = new Date((tSec + 946684800) * 1000); // exact device clock
     } else if (Number.isFinite(tSec) && tSec > 0) {
       timestamp = new Date((tSec + 946684800) * 1000); // keep ordering data
@@ -158,6 +167,8 @@ function parseAttLog(buffer, requestId) {
       userId,
       timestamp: timestamp.toISOString(),
       rawSeconds,
+      device24h, // machine's own time string for THIS row (when it sent one)
+      fields: segs.map((f) => f.trim()), // every column exactly as sent
       clockInvalid, // true = device seconds field decodes pre-2020 (broken RTC)
       status: parseInt(segs[2] ?? '0', 10),
       verifyMode: parseInt(segs[3] ?? '0', 10),
