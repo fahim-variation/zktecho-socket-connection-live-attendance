@@ -27,6 +27,7 @@ canvas{display:block;width:100%;height:100%}
 #tip .chip.in{background:#177a4833;border-color:#2aa563;color:#8fe3b4}
 #tip .tm{font-size:11px;color:var(--muted);margin-top:2px}
 #tip .tc{font-size:12px;color:#8fe3b4;margin-top:6px;font-variant-numeric:tabular-nums}
+#tip .tc.out{color:var(--info);margin-top:2px}
 aside{width:352px;flex:none;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:#3a4048 transparent}
 .brand{display:flex;align-items:center;gap:10px}
 .brand .logo{width:36px;height:36px;border-radius:10px;background:#f0b4291f;border:1px solid #f0b42955;display:grid;place-items:center;color:var(--accent);flex:none}
@@ -74,7 +75,40 @@ input[type=color]{width:44px;height:34px;padding:2px;border-radius:8px;backgroun
 #save{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 #save .spin{width:13px;height:13px;border-radius:50%;border:2px solid #00000033;border-top-color:#1c1c1c;animation:spin .7s linear infinite;display:none}
 #save.busy .spin{display:inline-block}
-.logCard{flex:1 1 auto;min-height:180px}
+.logCard{flex:0 0 auto;min-height:0}
+.scanCard{flex:none}
+.devRow{display:flex;align-items:center;gap:8px;font-size:12px;min-height:20px}
+.devRow .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.devRow[data-state="ok"] .dot{background:var(--ok);box-shadow:0 0 0 3px #58d38c26}
+.devRow[data-state="off"] .dot{background:var(--bad)}
+.devRow[data-state="wait"] .dot{background:var(--accent);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.devRow .dtext{color:#d3d7dc;font-weight:600}
+.devRow .sn{margin-left:auto;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.devGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.devGrid>div{background:#1e2226;border:1px solid #2d333b;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.devGrid span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.devGrid b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.devBanner{font-size:11px;color:var(--accent);background:#f0b42914;border:1px solid #f0b42940;border-radius:8px;padding:5px 8px}
+.devBox{border-top:1px solid var(--line);padding-top:6px}
+.devBox summary{cursor:pointer;font-size:11px;font-weight:600;color:#a7aeb7;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.devBox summary::-webkit-details-marker{display:none}
+.devBox summary::after{content:'';width:6px;height:6px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);transition:transform .15s;margin-right:3px}
+.devBox[open] summary::after{transform:rotate(-135deg)}
+.devBox summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.evList{list-style:none;display:flex;flex-direction:column;gap:3px;margin-top:6px;max-height:130px;overflow-y:auto;font-size:11px;color:#b9c0c8;font-variant-numeric:tabular-nums;scrollbar-width:thin;scrollbar-color:#3a4048 transparent}
+.evList li{display:flex;gap:6px;line-height:1.4}
+.evList .t{color:#8b939d;flex:none}
+.evList li.empty{font-style:italic;color:var(--muted)}
+.evList li.ok .x{color:#8ce0b0}
+.evList li.bad .x{color:#ff9c93}
+.scanWrap{max-height:150px;overflow-y:auto;margin-top:4px;scrollbar-width:thin;scrollbar-color:#3a4048 transparent}
+.scanTbl{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.scanTbl th{text-align:left;color:var(--muted);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--line);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.scanTbl td{padding:4px 4px;border-bottom:1px solid #2d333b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.scanTbl td.id{color:var(--info);font-weight:600}
+.scanTbl td.tm{color:var(--muted)}
+.scanTbl td.empty{color:var(--muted);font-style:italic;border:none}
 .logHead{display:flex;align-items:center;justify-content:space-between}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
 .live i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #58d38c26}
@@ -106,6 +140,7 @@ input[type=color]{width:44px;height:34px;padding:2px;border-radius:8px;backgroun
     <div class="tn"><span id="tipName"></span><span id="tipState" class="chip"></span></div>
     <div class="tm" id="tipMeta"></div>
     <div class="tc" id="tipCheck"></div>
+    <div class="tc out" id="tipOut"></div>
   </div>
 </div>
 <aside>
@@ -131,11 +166,21 @@ input[type=color]{width:44px;height:34px;padding:2px;border-radius:8px;backgroun
       <div class="grid2">
         <button type="button" data-add="seat">Add seat</button>
         <button type="button" data-add="computer">Add computer</button>
+        <button type="button" data-add="laptop">Add laptop</button>
         <button type="button" data-add="desk">Add desk</button>
         <button type="button" data-add="printer">Add printer</button>
         <button type="button" data-add="wall">Add wall</button>
         <button type="button" data-add="door">Add door</button>
         <button type="button" data-add="carpet">Add carpet</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Add device</h2>
+      <div class="grid2">
+        <button type="button" data-add="camera">Add CCTV camera</button>
+        <button type="button" data-add="ac">Add air conditioner</button>
+        <button type="button" data-add="fan">Add fan</button>
+        <button type="button" data-add="dispenser">Add water dispenser</button>
       </div>
     </section>
     <section class="card">
@@ -188,6 +233,18 @@ input[type=color]{width:44px;height:34px;padding:2px;border-radius:8px;backgroun
     <div class="logHead"><h2>Activity log</h2><span class="live"><i></i>Today</span></div>
     <div id="log" aria-live="polite" aria-label="Attendance activity log"><p id="logEmpty">No check-ins yet today.</p></div>
   </section>
+  <section class="card scanCard" aria-label="Scanner and bridge information">
+    <div class="logHead"><h2>Scanner</h2><span class="live"><i></i>Realtime</span></div>
+    <div class="devRow" id="devRow" data-state="wait"><span class="dot" aria-hidden="true"></span><span class="dtext" id="devText">Waiting for scanner…</span><span class="sn" id="devSn"></span></div>
+    <div class="devGrid">
+      <div><span>Last event</span><b id="devAt">—</b></div>
+      <div><span>Scans today</span><b id="devScans">0</b></div>
+      <div><span>Events</span><b id="devEvents">0</b></div>
+    </div>
+    <div class="devBanner" id="devBanner" hidden>Watching for the scanner to come back…</div>
+    <details class="devBox"><summary>Connection history</summary><ul class="evList" id="evList"><li class="empty">No events yet.</li></ul></details>
+    <details class="devBox"><summary>Recent scans</summary><div class="scanWrap"><table class="scanTbl"><thead><tr><th style="width:22%">ID</th><th style="width:30%">Status</th><th>Check-in time</th></tr></thead><tbody id="scanRows"><tr><td colspan="3" class="empty">No scans yet.</td></tr></tbody></table></div></details>
+  </section>
 </aside>
 <input id="file" type="file" accept=".json,application/json" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -196,10 +253,11 @@ const P=Math.PI,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorA
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const KEY='office-layout-v4';
-const KINDS={room:'Room',wall:'Wall',desk:'Desk',carpet:'Carpet',door:'Door',seat:'Seat',computer:'Computer',printer:'Printer'};
-const COLORS={room:'#d7d3ca',wall:'#6a6d73',desk:'#b3b3b3',carpet:'#8e3326',door:'#2f6b4f',seat:'#587a94',computer:'#1e2126',printer:'#59616d'};
+const KINDS={room:'Room',wall:'Wall',desk:'Desk',carpet:'Carpet',door:'Door',seat:'Seat',computer:'Computer',laptop:'Laptop',printer:'Printer',camera:'CCTV camera',ac:'Air conditioner',fan:'Fan',dispenser:'Water dispenser'};
+const COLORS={room:'#d7d3ca',wall:'#6a6d73',desk:'#b3b3b3',carpet:'#8e3326',door:'#2f6b4f',seat:'#587a94',computer:'#1e2126',laptop:'#b9c1cc',printer:'#59616d',camera:'#e8ebee',ac:'#eef0f3',fan:'#c3cad3',dispenser:'#d5dbe2'};
 const SHIRTS=['#2f6fb0','#b5523b','#3d8b6d','#7a5aa6','#c08a2d','#4a5568'];
-const OBS=new Set(['wall','desk','seat','computer','printer']);
+const OBS=new Set(['wall','desk','seat','computer','laptop','printer','camera','ac','fan','dispenser']);
+const DEVICE=new Set(['camera','ac','fan','dispenser']);
 const CELL=14,PAD=24,GAP=44,SPEED=140;
 
 function hexStr(v){
@@ -218,8 +276,9 @@ const hash=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;r
 const itemColor=it=>hexStr(it.color)||COLORS[it.k]||'#888888';
 const shirtOf=s=>hexStr(s.shirt)||SHIRTS[hash(s.id||s.name||'x')%SHIRTS.length];
 const rot90=a=>Math.abs(Math.round((a||0)/(P/2)))%2===1;
-const localFp=it=>it.k==='seat'?{w:42,h:49}:it.k==='computer'?{w:38,h:50}:it.k==='printer'?{w:50,h:46}:{w:it.w||48,h:it.h||48};
-const fp=it=>{const f=localFp(it);return(rot90(it.a)&&['seat','computer','printer'].includes(it.k))?{w:f.h,h:f.w}:f};
+const localFp=it=>it.k==='seat'?{w:42,h:49}:it.k==='computer'?{w:38,h:50}:it.k==='laptop'?{w:42,h:44}:it.k==='printer'?{w:50,h:46}:it.k==='camera'?{w:34,h:26}:it.k==='ac'?{w:92,h:30}:it.k==='fan'?{w:58,h:58}:it.k==='dispenser'?{w:36,h:36}:{w:it.w||48,h:it.h||48};
+const ROT=new Set(['seat','computer','laptop','printer','camera','ac']);
+const fp=it=>{const f=localFp(it);return(rot90(it.a)&&ROT.has(it.k))?{w:f.h,h:f.w}:f};
 const inside=(i,r)=>Math.abs(i.x-r.x)<=r.w/2&&Math.abs(i.y-r.y)<=r.h/2;
 const timeNow=()=>new Date().toTimeString().slice(0,8);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -229,7 +288,7 @@ function normalize(i){
   const o={...i};o.x=+o.x||0;o.y=+o.y||0;
   if(o.k==='room'){o.w=Math.max(160,+o.w||600);o.h=Math.max(140,+o.h||450);o.name=o.name||'Room';}
   else if(o.k==='seat'){o.a=+o.a||0;o.id=o.id==null?'':String(o.id);o.name=o.name||'';o.g=o.g==='f'?'f':'m';const sh=hexStr(o.shirt);if(sh)o.shirt=sh;else delete o.shirt;}
-  else if(o.k==='computer'||o.k==='printer'){o.a=+o.a||0;delete o.w;delete o.h;}
+  else if(o.k==='computer'||o.k==='laptop'||o.k==='printer'||DEVICE.has(o.k)){o.a=+o.a||0;delete o.w;delete o.h;}
   else{o.w=Math.max(10,+o.w||(o.k==='wall'?20:100));o.h=Math.max(10,+o.h||(o.k==='door'?40:60));if(o.k==='door'){o.w=Math.max(40,o.w);o.h=Math.max(24,o.h);}}
   const c=hexStr(o.color);if(c)o.color=c;else delete o.color;
   return o;
@@ -293,7 +352,7 @@ scene.add(sun,sun.target,new THREE.AmbientLight(0xffffff,.56));
 
 let B=null,furn=null,rects=[],floorRects=[];
 let sel=null,editing=false,drag=null,hover=null,mouse=null,hoverId=null;
-const views=new Map(),compViews=[],printerViews=[],doorViews=[];
+const views=new Map(),compViews=[],printerViews=[],doorViews=[],cameraViews=[],acViews=[],fanViews=[],dispenserViews=[];
 
 function disposeObj(o){if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}}
 function mesh(p,geo,color,x,y,z,o={}){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color}));m.position.set(x,y,z);m.castShadow=o.cast!==false;m.receiveShadow=o.recv!==false;p.add(m);return m}
@@ -425,10 +484,100 @@ function drawPrinter(it){
   paper.position.set(8,20.5,0);
   printerViews.push({it,body,paper,ledMat,off:(Math.abs(it.x*.013)+Math.abs(it.y*.007))%6.5});
 }
+function drawLaptop(it){
+  const g=new THREE.Group();g.position.set(it.x,onDesk(it)?32:0,it.y);g.rotation.y=-(it.a||0);furn.add(g);
+  const c=intOf(itemColor(it)),dk=shadeInt(c,-.42),lt=shadeInt(c,.2),key=shadeInt(c,-.2);
+  // aluminium base with keyboard well, key rows, trackpad and hinge
+  cube(g,24,2.2,31,c,0,1.5,0);
+  cube(g,23,1,30,shadeInt(c,-.06),0,2.9,0,{cast:false});
+  cube(g,15,0.5,18,key,-2.4,3.5,0,{cast:false,recv:false});
+  for(let r=0;r<5;r++)cube(g,13.4,.7,1.9,shadeInt(c,.02),-2.4,3.9,-7.2+r*3.6,{cast:false,recv:false});
+  cube(g,7,.6,8.6,shadeInt(c,.1),8.2,3.5,0,{cast:false,recv:false});
+  const hinge=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,28,10),new THREE.MeshLambertMaterial({color:dk}));
+  hinge.rotation.x=P/2;hinge.position.set(-11,3,0);hinge.castShadow=true;g.add(hinge);
+  // lid leaning back: thin shell, glowing glass panel, bezel and camera dot
+  const lid=new THREE.Group();lid.position.set(-11,3.4,0);lid.rotation.z=.38;g.add(lid);
+  cube(lid,1.6,23,30,c,0,11.5,0);
+  const screenMat=new THREE.MeshLambertMaterial({color:0x22323f,emissive:0x060f16});
+  const scr=new THREE.Mesh(new THREE.BoxGeometry(1,20,26.6),screenMat);
+  scr.position.set(1,11.7,0);scr.castShadow=true;lid.add(scr);
+  cube(lid,1.9,1.2,28,dk,.2,22.2,0,{cast:false,recv:false});
+  cube(lid,1.9,1.4,28,dk,.2,1.1,0,{cast:false,recv:false});
+  cube(lid,0.5,1.1,1.1,0x1a1d22,.9,21.9,0,{cast:false,recv:false});
+  cube(lid,0.4,3,3,lt,-.9,15,0,{cast:false,recv:false});
+  compViews.push({it,g,scr,mat:screenMat,seat:null,lid,lidOpen:.38,lidClosed:-P/2+.04,open:-P/2+.04});
+}
+function drawCamera(it){
+  const g=new THREE.Group();g.position.set(it.x,0,it.y);g.rotation.y=-(it.a||0);furn.add(g);
+  const c=intOf(itemColor(it)),dk=shadeInt(c,-.42),md=shadeInt(c,-.18);
+  // mount plate + arm + camera body with hood, lens and status LED
+  cube(g,8,3,14,dk,0,1.5,0);
+  cube(g,4,36,4,md,0,20,0);
+  cube(g,15,3,4,md,6,38,0);
+  const head=new THREE.Group();head.position.set(10,34,0);head.rotation.z=-.22;g.add(head);
+  cube(head,24,11,13,c,0,0,0);
+  cube(head,26,1.6,14.5,shadeInt(c,.16),0,6,0);
+  const lens=new THREE.Mesh(new THREE.CylinderGeometry(4,4.4,5,16),new THREE.MeshLambertMaterial({color:0x14171c}));
+  lens.rotation.z=P/2;lens.position.set(13,0,0);lens.castShadow=true;head.add(lens);
+  const glass=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,1,14),new THREE.MeshLambertMaterial({color:0x3a6ea5,emissive:0x0a1a2c}));
+  glass.rotation.z=P/2;glass.position.set(15.6,0,0);head.add(glass);
+  const ledMat=new THREE.MeshLambertMaterial({color:0xff4d4d,emissive:0x5a0b0b});
+  const led=new THREE.Mesh(new THREE.BoxGeometry(2,2,3),ledMat);led.position.set(-6,6,4.6);head.add(led);
+  cameraViews.push({head,ledMat,off:(Math.abs(it.x*.011)+Math.abs(it.y*.017))%3.2});
+}
+function drawAc(it){
+  const g=new THREE.Group();g.position.set(it.x,0,it.y);g.rotation.y=-(it.a||0);furn.add(g);
+  const c=intOf(itemColor(it)),dk=shadeInt(c,-.4),lt=shadeInt(c,.2);
+  // wall unit: main case, front panel, vent slats and display
+  cube(g,88,26,24,c,0,36,0);
+  cube(g,84,20,2,lt,0,36,12.2,{cast:false});
+  cube(g,72,3,2.4,dk,0,27.5,12.4,{cast:false});
+  for(const z of [-9,-4.5,0,4.5,9])cube(g,84,1.2,3,shadeInt(c,-.12),0,24.6,z,{cast:false,recv:false});
+  const disp=new THREE.Mesh(new THREE.BoxGeometry(12,4,1),new THREE.MeshLambertMaterial({color:0x15242e,emissive:0x2a8fb8}));
+  disp.position.set(32,36,13.3);g.add(disp);
+  const louver=new THREE.Group();louver.position.set(0,26,12.8);g.add(louver);
+  cube(louver,80,1.6,5,dk,0,0,2.2,{cast:false});
+  acViews.push({louver,off:(Math.abs(it.x*.009)+Math.abs(it.y*.013))%5});
+}
+function drawFan(it){
+  const g=new THREE.Group();g.position.set(it.x,0,it.y);furn.add(g);
+  const c=intOf(itemColor(it)),dk=shadeInt(c,-.45),lt=shadeInt(c,.22);
+  // ceiling fan: rod, hub and four spinning blades
+  cube(g,5,5,5,dk,0,82,0);
+  cube(g,3.6,42,3.6,shadeInt(c,-.28),0,62,0);
+  cube(g,12,5,12,dk,0,84,0);
+  const rotor=new THREE.Group();rotor.position.set(0,81,0);g.add(rotor);
+  cube(rotor,12,3,12,c,0,0,0);
+  for(let i=0;i<4;i++){
+    const b=new THREE.Group();b.rotation.y=i*P/2;rotor.add(b);
+    cube(b,30,1.6,8,i%2?c:lt,19,0,0);
+    cube(b,6,2.4,3,dk,5.5,0,0,{cast:false});
+  }
+  fanViews.push({rotor,spd:2.4+(Math.abs(it.x+it.y)%5)*.08});
+}
+function drawDispenser(it){
+  const g=new THREE.Group();g.position.set(it.x,0,it.y);g.rotation.y=-(it.a||0);furn.add(g);
+  const c=intOf(itemColor(it)),dk=shadeInt(c,-.42),lt=shadeInt(c,.2);
+  // cabinet, drip tray, taps and a water bottle on top
+  cube(g,30,52,30,c,0,26,0);
+  cube(g,25,18,2,shadeInt(c,-.27),0,32,15.2,{cast:false});
+  cube(g,26,2,7,dk,0,20,16.4,{cast:false});
+  const redMat=new THREE.MeshLambertMaterial({color:0xd04b3a,emissive:0x4a120c});
+  const blueMat=new THREE.MeshLambertMaterial({color:0x3a7fc4,emissive:0x0b2340});
+  const t1=new THREE.Mesh(new THREE.BoxGeometry(4,4,4),redMat);t1.position.set(-7,39,17);g.add(t1);
+  const t2=new THREE.Mesh(new THREE.BoxGeometry(4,4,4),blueMat);t2.position.set(7,39,17);g.add(t2);
+  cube(g,22,15,22,dk,0,59.5,0);
+  const bottleMat=new THREE.MeshLambertMaterial({color:0x9fd7f0,transparent:true,opacity:.62});
+  const bottle=new THREE.Mesh(new THREE.CylinderGeometry(11,12,26,18),bottleMat);
+  bottle.position.set(0,80,0);bottle.castShadow=true;g.add(bottle);
+  const water=new THREE.Mesh(new THREE.CylinderGeometry(9.5,10.5,16,16),new THREE.MeshLambertMaterial({color:0x4aa3d8,transparent:true,opacity:.7}));
+  water.position.set(0,76,0);g.add(water);
+  dispenserViews.push({water,off:(Math.abs(it.x*.01)+Math.abs(it.y*.02))%4});
+}
 function drawHighlight(it){
-  const f=localFp(it),rot=['seat','computer','printer'].includes(it.k);
-  const h={room:8,carpet:5,door:42,wall:36,desk:38,seat:54,computer:66,printer:34}[it.k]||30;
-  const y0=it.k==='printer'&&onDesk(it)?32:0;
+  const f=localFp(it),rot=ROT.has(it.k);
+  const h={room:8,carpet:5,door:42,wall:36,desk:38,seat:54,computer:66,laptop:50,printer:34,camera:74,ac:56,fan:96,dispenser:96}[it.k]||30;
+  const y0=(it.k==='printer'||it.k==='laptop')&&onDesk(it)?32:0;
   const line=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(f.w+8,h,f.h+8)),new THREE.LineBasicMaterial({color:0xf0b429}));
   line.position.set(it.x,y0+h/2,it.y);if(rot)line.rotation.y=-(it.a||0);furn.add(line);
 }
@@ -436,7 +585,7 @@ function build(){
   if(furn){furn.traverse(o=>{if(o.isMesh||o.isLineSegments)disposeObj(o)});scene.remove(furn)}
   furn=new THREE.Group();scene.add(furn);
   $$('.tag').forEach(e=>e.remove());
-  views.clear();compViews.length=0;printerViews.length=0;doorViews.length=0;
+  views.clear();compViews.length=0;printerViews.length=0;doorViews.length=0;cameraViews.length=0;acViews.length=0;fanViews.length=0;dispenserViews.length=0;
   rects=[];floorRects=[];
   for(const it of items){
     if(it.k==='room'){floorRects.push(it);drawRoom(it);continue}
@@ -447,7 +596,12 @@ function build(){
     else if(it.k==='door')drawDoor(it);
     else if(it.k==='seat')drawSeat(it);
     else if(it.k==='computer')drawComputer(it);
+    else if(it.k==='laptop')drawLaptop(it);
     else if(it.k==='printer')drawPrinter(it);
+    else if(it.k==='camera')drawCamera(it);
+    else if(it.k==='ac')drawAc(it);
+    else if(it.k==='fan')drawFan(it);
+    else if(it.k==='dispenser')drawDispenser(it);
   }
   // pair each computer with its nearest seat so the screen can light up
   const seats=items.filter(i=>i.k==='seat');
@@ -551,23 +705,35 @@ function createPerson(seat){
   });
   // small shirt placket so the front reads as a body from above
   cube(body,female?14:17,1,3,shadeInt(intOf(shirtOf(seat)),-.25),4,female?47:48.4,0,{cast:false,recv:false});
+  const feetY=female?7:8,armsY=female?36:37;
+  const head=new THREE.Group();head.position.set(0,52,0);body.add(head);
   const skinMat=new THREE.MeshLambertMaterial({color:0xd9a47d});
-  blob(body,skinMat,3,female?56.5:58,0,female?9:9.6,female?9.2:9.8,female?9:9.6);
+  blob(head,skinMat,3,female?4.5:6,0,female?9:9.6,female?9.2:9.8,female?9:9.6);
   const hairMat=new THREE.MeshLambertMaterial({color:female?0x3a2419:0x221815});
   if(female){
-    blob(body,hairMat,-1.5,60.3,0,10.2,7.4,10.4);
-    blob(body,hairMat,-10.5,63.2,0,5.2,5.2,5.2);
-    blob(body,hairMat,-7,52,0,5.2,10.8,9.2);
+    blob(head,hairMat,-1.5,8.3,0,10.2,7.4,10.4);
+    blob(head,hairMat,-10.5,11.2,0,5.2,5.2,5.2);
+    blob(head,hairMat,-7,0,0,5.2,10.8,9.2);
   }else{
-    blob(body,hairMat,-1.5,61.8,0,10.1,6,10.1);
+    blob(head,hairMat,-1.5,9.8,0,10.1,6,10.1);
   }
-  return {g,body,feet,arms,armX,feetBase:2.5,shirtMat,seat:null,path:[],leaving:false,moving:false,face:0,anim:0,phase:Math.random()*P,btnBlocked:0,blocked:0,wait:0,side:(hash(seat.id||'p')%2)?1:-1,prio:hash(seat.id||'p')%3};
+  return {g,body,head,feet,arms,armX,feetY,armsY,feetBase:2.5,shirtMat,seat:null,path:[],leaving:false,moving:false,face:0,anim:0,sit:0,phase:Math.random()*P,btnBlocked:0,blocked:0,wait:0,side:(hash(seat.id||'p')%2)?1:-1,prio:hash(seat.id||'p')%3};
 }
 function spawnFor(seat){
   const d=doorFor(seat);
   let pt=d===seat?{x:seat.x,y:seat.y}:{x:d.x,y:d.y};
   if(blockedAt(pt.x,pt.y)){const c=nearestFree(pt);if(c)pt={x:c[0]*CELL,y:c[1]*CELL}}
   return pt;
+}
+// walkable cell nearest to the door centre: the last step of a leaving path
+function leaveTarget(d){
+  const c=nearestFree(d);
+  return c?{x:c[0]*CELL,y:c[1]*CELL}:{x:d.x,y:d.y};
+}
+// a leaver counts as gone once they reach the doorway opening
+function atDoor(p){
+  const d=p.exit;if(!d)return false;
+  return Math.abs(p.g.position.x-d.x)<=d.w/2+10&&Math.abs(p.g.position.z-d.y)<=d.h/2+10;
 }
 function spawnClear(pt){
   if(blockedAt(pt.x,pt.y))return false;
@@ -598,6 +764,7 @@ function canOccupy(p,x,y){
 function walkStep(p,dt){
   const g=p.g,next=p.path[0];
   if(!next)return false;
+  if(p.leaving&&atDoor(p))return false;
   const dx=next.x-g.position.x,dz=next.y-g.position.z,d=Math.hypot(dx,dz);
   if(d<0.01){if(canOccupy(p,next.x,next.y))g.position.set(next.x,0,next.y);p.path.shift();return true}
   const dir=Math.atan2(dz,dx),step=Math.min(SPEED*dt,d),sd=p.side;
@@ -620,18 +787,44 @@ function animatePerson(p,dt,t){
   g.rotation.y=lerpAngle(g.rotation.y,-tf,1-Math.exp(-dt*14));
   const bxTarget=walking?0:3.5;
   p.body.position.x+=(bxTarget-p.body.position.x)*Math.min(1,dt*8);
+  const idle=t*1.6+p.phase;
   if(walking){
-    p.anim+=dt*11;
-    p.feet.forEach((f,i)=>{f.position.x=p.feetBase+Math.sin(p.anim+i*P)*9});
-    p.arms.forEach((a,i)=>{a.position.x=p.armX-Math.sin(p.anim+i*P)*6});
-    p.body.position.y=Math.abs(Math.sin(p.anim))*1.5;
-    p.body.rotation.z=Math.sin(p.anim)*.03;
+    p.anim+=dt*12.5;p.sit=0;
+    const s2=Math.sin(p.anim*2);
+    p.feet.forEach((f,i)=>{
+      const w=Math.sin(p.anim+i*P);
+      f.position.x=p.feetBase+w*10;
+      f.position.y=p.feetY+Math.max(0,w)*3.5;
+      f.rotation.y=w*.14;
+    });
+    p.arms.forEach((a,i)=>{
+      const w=Math.sin(p.anim+i*P);
+      a.position.x=p.armX-w*8;
+      a.position.y=p.armsY+Math.max(0,w)*1.5;
+      a.rotation.z=w*.14;
+    });
+    p.body.position.y=Math.abs(Math.sin(p.anim))*2.2;
+    p.body.rotation.z=-.07+s2*.012;
+    p.body.rotation.y=s2*.07;
+    p.head.rotation.y=-s2*.06;
+    p.head.rotation.z=.05;
   }else{
-    p.anim=0;
-    p.feet.forEach(f=>{f.position.x=p.feetBase});
-    p.arms.forEach((a,i)=>{a.position.x=p.armX+Math.sin(t*1.6+i*2+p.phase)*1.2});
-    p.body.position.y=Math.sin(t*1.8+p.phase)*.45;
-    p.body.rotation.z=0;
+    p.anim=0;p.sit=Math.min(1,p.sit+dt*3);
+    const breathe=Math.sin(idle);
+    p.feet.forEach(f=>{f.position.x=p.feetBase;f.position.y=p.feetY;f.rotation.y=0});
+    // short typing bursts while seated, plus a relaxed sway between them
+    const typing=Math.max(0,Math.sin(t*.9+p.phase*1.7))>.35;
+    p.arms.forEach((a,i)=>{
+      const k=typing?Math.abs(Math.sin(t*11+i*2.4+p.phase)):Math.sin(idle+i*2);
+      a.position.x=p.armX+(typing?k*3.4:k*1.2);
+      a.position.y=p.armsY+(typing?k*1.6:Math.sin(idle*1.3+i)*.8);
+      a.rotation.z=typing?-k*.12:Math.sin(idle+i*2)*.04;
+    });
+    p.body.position.y=breathe*.55;
+    p.body.rotation.z=-.02+breathe*.012;
+    p.body.rotation.y=Math.sin(idle*.5)*.05;
+    p.head.rotation.y=Math.sin(t*.55+p.phase)*.42;
+    p.head.rotation.z=Math.sin(t*.8+p.phase*2)*.08;
   }
 }
 function processPending(){
@@ -656,10 +849,13 @@ function sync(animate){
         if(pending.some(q=>q.id===s.id))continue;
         if(animate){pending.push({id:s.id,seat:s,pt:spawnFor(s)});processPending()}
         else addPerson(s.id,s,s.x,s.y,false);
-      }else if(p.leaving){p.leaving=false;p.path=route(pos(p),{x:s.x,y:s.y})}
+      }else if(p.leaving){p.leaving=false;p.exit=null;p.path=route(pos(p),{x:s.x,y:s.y})}
     }else if(p&&!p.leaving){
-      if(animate){p.leaving=true;p.path=route(pos(p),doorFor(s))}
-      else removePerson(s.id);
+      if(animate){
+        const d=doorFor(s);
+        p.leaving=true;p.exit=d===s?null:d;
+        p.path=route(pos(p),p.exit?leaveTarget(d):{x:s.x,y:s.y});
+      }else removePerson(s.id);
     }
   }
   updateCounts();
@@ -669,6 +865,7 @@ function updateCounts(){
   $('#statIn').textContent=assigned.filter(s=>stateOf(s.id).present).length;
   $('#statAssigned').textContent=assigned.length;
   $('#statTotal').textContent=seats.length;
+  const ds=$('#devScans');if(ds)ds.textContent=scans.length;
 }
 
 /* ---------- Tooltip ---------- */
@@ -676,13 +873,17 @@ const tip=$('#tip');
 function showTip(){
   if(!hover){tip.hidden=true;hoverId=null;return}
   const seat=hover.seat,st=stateOf(seat.id);
-  const key=seat.id+'|'+(seat.name||'')+'|'+seat.g+'|'+st.present+'|'+(st.lastIn||'')+'|'+(hover.person?1:0);
+  const seen=seenOf(seat.id);
+  const inT=seen.in||(st.lastIn&&tsAge(st.lastIn)<=SEEN_MS?st.lastIn:null);
+  const outT=seen.out;
+  const key=seat.id+'|'+(seat.name||'')+'|'+seat.g+'|'+st.present+'|'+(st.lastIn||'')+'|'+(inT||'')+'|'+(outT||'')+'|'+(hover.person?1:0);
   if(key!==hoverId){
     hoverId=key;
     $('#tipName').textContent=seat.name||`ID ${seat.id}`;
     $('#tipMeta').textContent=(seat.g==='f'?'Female':'Male')+' · ID '+seat.id;
     const chip=$('#tipState');chip.textContent=st.present?'In office':'Away';chip.className='chip'+(st.present?' in':'');
-    $('#tipCheck').textContent='Last check-in: '+(st.lastIn?st.lastIn.slice(11,19):'No check-in today');
+    $('#tipCheck').textContent='Last check-in: '+(inT?inT.slice(11,19):'—');
+    $('#tipOut').textContent='Last check-out: '+(outT?outT.slice(11,19):'—');
   }
   const p=hover.person?people.get(hover.id):null;
   const ax=p?p.g.position.x:hover.x,az=p?p.g.position.z:hover.z;
@@ -721,7 +922,7 @@ function tick(now){
   for(const [id,p] of [...people]){
     if(p.wait>0){p.wait-=dt;p.moving=false}
     else p.moving=walkStep(p,dt);
-    if(!p.path.length&&p.leaving){removePerson(id);continue}
+    if(p.leaving&&(atDoor(p)||!p.path.length)){removePerson(id);continue}
     animatePerson(p,dt,t);
   }
   for(const d of doorViews){
@@ -743,10 +944,27 @@ function tick(now){
       v.paper.visible=false;v.ledMat.color.setHex(0x39d98a);v.ledMat.emissive.setHex(0x0b4f2e);
     }
   }
+  for(const v of cameraViews){
+    const on=((t+v.off)%3.2)<.6;
+    v.ledMat.color.setHex(on?0xff4d4d:0x6a1f1f);v.ledMat.emissive.setHex(on?0xc02020:0x200505);
+    v.head.rotation.z=-.22+Math.sin(t*.7+v.off)*.05;
+  }
+  for(const v of acViews){
+    v.louver.rotation.x=.18+Math.sin(t*1.4+v.off)*.16;
+  }
+  for(const v of fanViews)v.rotor.rotation.y=t*v.spd;
+  for(const v of dispenserViews){
+    v.water.position.y=76+Math.sin(t*1.1+v.off)*.8;
+  }
   for(const v of compViews){
     let on=false;
     if(v.seat&&v.seat.id){const p=people.get(v.seat.id);on=!!(p&&p.seat===v.seat&&!p.leaving&&!p.path.length)}
     if(v.on!==on){v.on=on;v.mat.color.setHex(on?0x9fdcf5:0x22323f);v.mat.emissive.setHex(on?0x1d6c8f:0x060f16)}
+    if(v.lid){
+      const target=on?v.lidOpen:v.lidClosed;
+      v.open+=(target-v.open)*(1-Math.exp(-dt*7));
+      v.lid.rotation.z=v.open;
+    }
   }
   for(const [s,v] of views){
     const p=s.id?people.get(s.id):null,mine=!!(p&&p.seat===s),at=mine?pos(p):s;
@@ -764,6 +982,24 @@ function tick(now){
 let day=today(),scans=load('office-scans-'+day,[]);
 if(!Array.isArray(scans))scans=[];
 const flips=new Set(),flipAt=new Map();
+/* Last check-in / check-out per employee, kept for 12 hours */
+const SEEN_MS=12*3600*1000;
+let lastSeen=load('office-lastseen',{});
+if(!lastSeen||typeof lastSeen!=='object'||Array.isArray(lastSeen))lastSeen={};
+const tsAge=ts=>{const t=Date.parse(String(ts||'').replace(' ','T'));return isNaN(t)?Infinity:Date.now()-t};
+function markSeen(id,ts,isIn){
+  if(!id||!ts)return;
+  const r=lastSeen[id]||(lastSeen[id]={});
+  r[isIn?'in':'out']=ts;
+  for(const k of ['in','out'])if(r[k]&&tsAge(r[k])>SEEN_MS)delete r[k];
+  if(!r.in&&!r.out)delete lastSeen[id];
+  save('office-lastseen',lastSeen);
+}
+function seenOf(id){
+  const r=lastSeen[id];if(!r)return{in:null,out:null};
+  const ok=ts=>ts&&tsAge(ts)<=SEEN_MS?ts:null;
+  return{in:ok(r.in),out:ok(r.out)};
+}
 function stateOf(id){
   const list=scans.filter(s=>s.id===id).sort((a,b)=>a.t.localeCompare(b.t));
   let last=-1e15,lastIn=null,state=false;
@@ -782,15 +1018,15 @@ function addLog(time,name,present){
   const line=document.createElement('div');line.className='logLine '+(present?'in':'out');
   const mk=(cls,txt)=>{const s=document.createElement('span');s.className=cls;s.textContent=txt;return s};
   line.append(mk('t',`[${time}]`),mk('sep',' : '),mk('n',name),mk('sep',' : '),mk('a',present?'Checkedin ✅':'Checkout ↘️'));
-  logEl.append(line);
-  while(logEl.children.length>120)logEl.firstElementChild.remove();
-  logEl.scrollTop=logEl.scrollHeight;
+  logEl.prepend(line);
+  while(logEl.children.length>120)logEl.lastElementChild.remove();
+  logEl.scrollTop=0;
 }
 function addNote(text){
   const line=document.createElement('div');line.className='logLine sys';line.textContent=text;
-  logEl.append(line);
-  while(logEl.children.length>120)logEl.firstElementChild.remove();
-  logEl.scrollTop=logEl.scrollHeight;
+  logEl.prepend(line);
+  while(logEl.children.length>120)logEl.lastElementChild.remove();
+  logEl.scrollTop=0;
 }
 function clearLog(){logEl.innerHTML='<p id="logEmpty">No check-ins yet today.</p>'}
 function seedLog(){
@@ -802,6 +1038,7 @@ function seedLog(){
     if(!(t-(last.has(s.id)?last.get(s.id):-1e15)>=60000))continue;
     last.set(s.id,t);
     const st=!state.get(s.id);state.set(s.id,st);
+    markSeen(s.id,s.t,st);
     addLog(s.t.slice(11,19),seatName(s.id),st);
   }
 }
@@ -876,7 +1113,7 @@ $$('[data-add]').forEach(b=>b.onclick=()=>addItem(b.dataset.add));
 const point=e=>{const r=stage.getBoundingClientRect();return{x:B.x+(e.clientX-r.left)/r.width*B.w,y:B.y+(e.clientY-r.top)/r.height*B.h}};
 stage.addEventListener('pointerdown',e=>{
   if(!editing||!B)return;
-  const m=point(e),rank={room:0,carpet:1,door:2,desk:3,wall:3,computer:4,printer:4,seat:5};
+  const m=point(e),rank={room:0,carpet:1,door:2,desk:3,wall:3,computer:4,laptop:4,printer:4,camera:4,ac:4,fan:4,dispenser:4,seat:5};
   let hit=null,hr=-1;
   for(const it of items){
     const f=fp(it);
@@ -909,14 +1146,38 @@ stage.addEventListener('pointerup',endDrag);
 stage.addEventListener('pointercancel',endDrag);
 stage.addEventListener('pointerleave',()=>{mouse=null});
 
+// a laptop always sits on a desk: nearest free spot on the desk surface, facing
+// the same way as the computers on that desk (falls back to floor if no desk)
+function placeOnDesk(it,room){
+  const f=localFp(it);
+  const desks=items.filter(d=>d.k==='desk'&&inside(d,room));
+  for(const d of desks){
+    const a=d.w>=d.h?-P/2:0,g=rot90(a)?{w:f.h,h:f.w}:f;
+    let best=null,bd=1e9;
+    for(let dy=-(d.h/2-g.h/2-4);dy<=d.h/2-g.h/2+0.01;dy+=4)
+      for(let dx=-(d.w/2-g.w/2-4);dx<=d.w/2-g.w/2+0.01;dx+=4){
+        const x=d.x+dx,y=d.y+dy;
+        if(items.some(o=>o!==it&&o.k!=='desk'&&OBS.has(o.k)&&Math.abs(x-o.x)<(fp(o).w+g.w)/2+4&&Math.abs(y-o.y)<(fp(o).h+g.h)/2+4))continue;
+        const dist=Math.hypot(x-d.x,y-d.y);
+        if(dist<bd){bd=dist;best={x,y,a}}
+      }
+    if(best)return best;
+  }
+  return null;
+}
 function addItem(k){
   const c=(sel&&roomOf(sel))||rooms()[0];if(!c)return;
   const before=snapshot();
   const f=nearestFree({x:c.x,y:c.y});
-  const x=f?f[0]*CELL:c.x,y=f?f[1]*CELL:c.y;
+  let x=f?f[0]*CELL:c.x,y=f?f[1]*CELL:c.y;
   let it;
   if(k==='seat')it={k:'seat',x,y,a:0,id:'',name:'',g:'m'};
-  else if(k==='computer'||k==='printer')it={k,x,y,a:0};
+  else if(k==='laptop'){
+    it={k,x,y,a:0};
+    const on=placeOnDesk(it,c);
+    if(on){it.x=on.x;it.y=on.y;it.a=on.a}
+  }
+  else if(k==='computer'||k==='printer'||DEVICE.has(k))it={k,x,y,a:0};
   else if(k==='desk')it={k,x,y,w:120,h:60};
   else if(k==='wall')it={k,x,y,w:120,h:16};
   else if(k==='door')it={k,x,y,w:120,h:32};
@@ -939,7 +1200,7 @@ $('#below').onclick=()=>addRoom(true);
 $('#rotate').onclick=()=>{
   if(!sel||sel.k==='room')return;
   const before=snapshot(),it=sel;
-  if(['seat','computer','printer'].includes(it.k))it.a=(it.a||0)+P/2;
+  if(ROT.has(it.k))it.a=(it.a||0)+P/2;
   else [it.w,it.h]=[it.h,it.w];
   refresh(before);select(it);
 };
@@ -1023,6 +1284,7 @@ $('#test').onclick=()=>{
   if(flips.has(id)){flips.delete(id);flipAt.delete(id)}
   else{flips.add(id);flipAt.set(id,`${day} ${now}`)}
   const st=stateOf(id);
+  markSeen(id,`${day} ${now}`,st.present);
   addLog(now,sel.name||`ID ${id}`,st.present);
   sync(true);
 };
@@ -1070,8 +1332,44 @@ addEventListener('keydown',e=>{
   else if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();deleteSel()}
 });
 
+/* ---------- Scanner card: device status, raw scans, connection history ---------- */
+const evListEl=$('#evList'),scanRowsEl=$('#scanRows');
+let evCount=0,devSn='';
+function addEv(text,cls){
+  const empty=evListEl.querySelector('.empty');if(empty)empty.remove();
+  const li=document.createElement('li');if(cls)li.className=cls;
+  const t=document.createElement('span');t.className='t';t.textContent=timeNow();
+  const x=document.createElement('span');x.className='x';x.textContent=text;
+  li.append(t,x);evListEl.prepend(li);
+  while(evListEl.children.length>15)evListEl.lastElementChild.remove();
+  evCount++;$('#devEvents').textContent=evCount;
+}
+function setSn(sn){
+  if(!sn||String(sn)===devSn)return;
+  devSn=String(sn);$('#devSn').textContent='SN '+devSn;
+}
+function addRawScan(r){
+  const empty=scanRowsEl.querySelector('.empty');if(empty)(empty.closest('tr')||empty).remove();
+  const tr=document.createElement('tr');
+  const td=(cls,txt)=>{const c=document.createElement('td');c.className=cls;c.textContent=txt;return c};
+  const stamp=String(r.device24h||r.timestamp||'');
+  tr.append(td('id',String(r.userId??'—')),td('',r.statusLabel||'—'),td('tm',stamp.slice(11,19)||stamp.slice(0,8)||'—'));
+  scanRowsEl.prepend(tr);
+  while(scanRowsEl.children.length>20)scanRowsEl.lastElementChild.remove();
+  if(stamp)$('#devAt').textContent=stamp.slice(11,19)||stamp.slice(0,8);
+}
+function paintDev(){
+  const row=$('#devRow');let st='wait',txt='Waiting for scanner…';
+  if(wsState.bridge==='connecting'){st='wait';txt='Connecting to bridge…'}
+  else if(wsState.bridge==='off'){st='off';txt='Bridge offline'}
+  else if(wsState.scanner==='off'){st='off';txt='Scanner disconnected'}
+  else if(wsState.scanner==='ok'){st='ok';txt='Scanner connected'}
+  row.dataset.state=st;$('#devText').textContent=txt;
+  $('#devBanner').hidden=!(st==='off'&&wsState.bridge==='ok'&&wsState.scanner==='off');
+}
+
 /* ---------- WebSocket bridge ---------- */
-const url=new URLSearchParams(location.search).get('ws')||`ws://${location.hostname||'localhost'}:8080`;
+const url=new URLSearchParams(location.search).get('ws')||`${location.protocol==='https:'?'wss':'ws'}://${location.hostname||'localhost'}:8080`;
 let opened=0;
 const wsState={bridge:'connecting',scanner:''};
 function paintStatus(){
@@ -1082,25 +1380,34 @@ function paintStatus(){
   else if(wsState.scanner==='off'){state='warn';text='Scanner offline'}
   else if(wsState.scanner==='ok'){state='ok';text='Scanner online · Live'}
   pill.dataset.state=state;txt.textContent=text;
+  paintDev();
 }
 paintStatus();
 function connect(){
   let ws;
   try{ws=new WebSocket(url)}catch{wsState.bridge='off';paintStatus();setTimeout(connect,3000);return}
-  ws.onopen=()=>{opened=Date.now();wsState.bridge='ok';paintStatus()};
-  ws.onclose=()=>{wsState.bridge='off';paintStatus();setTimeout(connect,3000)};
+  ws.onopen=()=>{opened=Date.now();wsState.bridge='ok';paintStatus();addEv('View connected to bridge','ok')};
+  ws.onclose=()=>{wsState.bridge='off';paintStatus();addEv('View reconnecting to bridge…','bad');setTimeout(connect,3000)};
   ws.onerror=()=>{};
   ws.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch{return}
     if(m.type==='device'){
       if(wsState.bridge!=='ok')wsState.bridge='ok';
-      const ev=m.data&&m.data.event;
+      const d=m.data||{},ev=d.event;
       wsState.scanner=ev==='disconnected'?'off':'ok';
+      setSn(d.serialNumber);
+      if(d.at)$('#devAt').textContent=new Date(d.at).toTimeString().slice(0,8);
+      if(ev==='connected')addEv('Scanner connected'+(d.serialNumber?' (SN '+d.serialNumber+')':''),'ok');
+      else if(ev==='reconnected')addEv('Scanner back online','ok');
+      else if(ev==='disconnected')addEv('Scanner disconnected','bad');
       paintStatus();
       return;
     }
     if(m.type!=='attendance'||!Array.isArray(m.data))return;
     const live=Date.now()-opened>1500;
+    if(wsState.scanner!=='ok'){wsState.scanner='ok';paintStatus()}
+    for(const r of m.data)if(r&&r.serialNumber)setSn(r.serialNumber);
+    for(const r of [...m.data].reverse())if(r)addRawScan(r);
     let added=false;
     for(const r of m.data){
       if(!r)continue;
@@ -1114,11 +1421,12 @@ function connect(){
       scans.push(s);added=true;
       if(live){
         const after=stateOf(s.id);
-        if(after.present!==before.present)addLog(s.t.slice(11,19),seatName(s.id),after.present);
+        if(after.present!==before.present){markSeen(s.id,s.t,after.present);addLog(s.t.slice(11,19),seatName(s.id),after.present)}
         else addNote(`Repeat scan for ${seatName(s.id)} within 60 s ignored`);
       }
     }
     if(added)save('office-scans-'+day,scans);
+    updateCounts();
     sync(live);
   };
 }
