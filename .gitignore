@@ -3,3 +3,11 @@ node_modules/
 logs/
 .docs
 .freebuff
+.mcp.json
+CLAUDE.md
+AGENTS.md
+.agents
+.claude
+skill-instructions.md
+skills-lock.json
+DESIGN-SKILLS-GUIDE.md
