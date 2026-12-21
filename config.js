@@ -11,12 +11,7 @@ module.exports = {
   //   '192.168.50.25' → this PC's own IP (the local simulator connects via this
   //                     interface when the server is bound to bindIp)
   //   '127.0.0.1'     → REMOVE if you never test locally with 0.0.0.0 binding
-  allowedDeviceIps: [
-    "192.168.50.33",
-    "192.168.50.25",
-    "127.18.0.1",
-    "192.168.50.30",
-  ],
+  allowedDeviceIps: ["192.168.50.30", "192.168.50.25", "127.18.0.1"],
 
   // TCP port where the F18 device connects to push data (ZKTeco PUSH/ADMS default)
   // This is the SAME "Server Port / Communication Port" value you type into the
