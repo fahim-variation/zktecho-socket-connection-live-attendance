@@ -1,426 +1,314 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Office live view</title>
-  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0
-    }
-
-    body {
-      font: 14px Figtree, system-ui, sans-serif;
-      background: #23262b;
-      color: #eceae6;
-      display: flex;
-      gap: 16px;
-      padding: 16px;
-      height: 100vh
-    }
-
-    #wrap {
-      flex: 1;
-      display: grid;
-      place-items: center;
-      min-width: 0;
-      min-height: 0;
-      overflow: hidden
-    }
-
-    #stage {
-      position: relative;
-      touch-action: none;
-      overflow: hidden
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%
-    }
-
-    .tag {
-      position: absolute;
-      transform: translate(-50%, 14px);
-      padding: 1px 7px;
-      border-radius: 9px;
-      background: #000a;
-      color: #fff;
-      font-size: 11px;
-      white-space: nowrap;
-      pointer-events: none;
-      opacity: .7
-    }
-
-    .tag.in {
-      background: #17804a;
-      opacity: 1
-    }
-
-    .tag.room {
-      transform: none;
-      background: none;
-      color: #2b2d31;
-      font-size: 13px;
-      font-weight: 700;
-      opacity: 1
-    }
-
-    aside {
-      width: 290px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow: auto
-    }
-
-    button,
-    input {
-      font: inherit;
-      padding: 7px 10px;
-      border-radius: 6px;
-      border: 1px solid #555b64;
-      background: #2e3238;
-      color: inherit
-    }
-
-    button {
-      cursor: pointer
-    }
-
-    input {
-      width: 100%;
-      margin-bottom: 6px
-    }
-
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px
-    }
-
-    #log {
-      font-size: 12px;
-      line-height: 1.7;
-      color: #b9bcc2
-    }
-
-    [hidden] {
-      display: none !important
-    }
-
-    @media(max-width:700px) {
-      body {
-        flex-direction: column;
-        height: auto
-      }
-
-      #wrap {
-        height: 80vh;
-        flex: none
-      }
-
-      aside {
-        width: 100%
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office live view</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:14px Figtree,system-ui,sans-serif;background:#23262b;color:#eceae6;display:flex;gap:16px;padding:16px;height:100vh}
+#wrap{flex:1;display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+#stage{position:relative;touch-action:none;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.tag{position:absolute;transform:translate(-50%,14px);padding:1px 7px;border-radius:9px;background:#000a;color:#fff;font-size:11px;white-space:nowrap;pointer-events:none;opacity:.7}
+.tag.in{background:#17804a;opacity:1}
+.tag.room{transform:none;background:none;color:#2b2d31;font-size:13px;font-weight:700;opacity:1}
+aside{width:290px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+button,input{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #555b64;background:#2e3238;color:inherit}
+button{cursor:pointer}
+input{width:100%;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+#log{font-size:12px;line-height:1.7;color:#b9bcc2}
+[hidden]{display:none!important}
+@media(max-width:700px){body{flex-direction:column;height:auto}#wrap{height:80vh;flex:none}aside{width:100%}}
+</style>
 </head>
-
 <body>
-  <div id="wrap">
-    <div id="stage"></div>
+<div id="wrap"><div id="stage"></div></div>
+<aside>
+  <h2>Office live view</h2>
+  <div id="status">Connecting…</div>
+  <b id="count"></b>
+  <button id="edit">Edit layout</button>
+  <div id="tools" hidden>
+    <div class="row">
+      <button data-add="seat">Add seat</button><button data-add="desk">Add desk</button><button data-add="wall">Add wall</button><button data-add="door">Add door</button><button id="right">Room to the right</button><button id="below">Room below</button><button id="copy">Copy</button>
+      <button id="rotate">Rotate</button><button id="del">Delete</button>
+      <button data-size="20,0">Wider</button><button data-size="-20,0">Narrower</button>
+      <button data-size="0,20">Longer</button><button data-size="0,-20">Shorter</button>
+      <button id="export">Export</button><button id="import">Import</button><button id="reset">Reset</button>
+    </div>
+    <input id="file" type="file" accept=".json" hidden>
   </div>
-  <aside>
-    <h2>Office live view</h2>
-    <div id="status">Connecting…</div>
-    <b id="count"></b>
-    <button id="edit">Edit layout</button>
-    <div id="tools" hidden>
-      <div class="row">
-        <button data-add="seat">Add seat</button><button data-add="desk">Add desk</button><button data-add="wall">Add
-          wall</button><button data-add="door">Add door</button><button id="right">Room to the right</button><button
-          id="below">Room below</button><button id="copy">Copy</button>
-        <button id="rotate">Rotate</button><button id="del">Delete</button>
-        <button data-size="20,0">Wider</button><button data-size="-20,0">Narrower</button>
-        <button data-size="0,20">Longer</button><button data-size="0,-20">Shorter</button>
-        <button id="export">Export</button><button id="import">Import</button><button id="reset">Reset</button>
-      </div>
-      <input id="file" type="file" accept=".json" hidden>
-    </div>
-    <div id="form" hidden>
-      <input id="name" placeholder="Employee name">
-      <input id="eid" placeholder="Employee ID on the scanner">
-      <button id="test">Test scan</button>
-    </div>
-    <div id="log"></div>
-  </aside>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script>
-    const P = Math.PI, $ = s => document.querySelector(s);
-    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch { return d } };
-    const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } };
-    const seat = (x, y, a, id = '', name = '') => ({ k: 'seat', x, y, a, id, name });
-    const box = (k, a, b, c, d) => ({ k, x: (a + c) / 2, y: (b + d) / 2, w: c - a, h: d - b });
-    const base = () => [
-      box('wall', 50, 0, 250, 215), box('wall', 95, 215, 312, 460), box('wall', 60, 460, 198, 720), box('wall', 40, 720, 175, 1152), box('wall', 705, 0, 863, 1152), box('wall', 625, 160, 690, 240),
-      box('desk', 272, 140, 322, 335), box('desk', 473, 140, 611, 300), box('desk', 462, 380, 622, 848), box('desk', 178, 875, 272, 1152), box('desk', 500, 865, 608, 1095),
-      seat(345, 200, P), seat(355, 335, P), seat(450, 270, 0), seat(632, 260, P),
-      seat(438, 465, 0, '1', 'Employee 1'), seat(438, 625, 0, '2', 'Employee 2'), seat(438, 765, 0),
-      seat(640, 450, P), seat(640, 555, P), seat(640, 665, P), seat(640, 770, P),
-      seat(305, 940, P), seat(305, 1075, P), seat(660, 1000, P)];
-    const turn = i => ({ ...i, x: i.y, y: 863 - i.x, ...(i.w ? { w: i.h, h: i.w } : { a: i.a - P / 2 }) });
-    const main = list => [{ k: 'room', x: 576, y: 431.5, w: 1152, h: 863, name: 'Main office' }, { k: 'carpet', x: 1000, y: 382, w: 304, h: 447 }, { k: 'door', x: 600, y: 610, w: 150, h: 90 }, ...list.map(turn)];
-    const defaults = () => main(base());
-    const old = load('office-layout', null);
-    let items = load('office-layout-v2', null) || (old ? main(old) : defaults());
-    const inside = (i, r) => Math.abs(i.x - r.x) <= r.w / 2 && Math.abs(i.y - r.y) <= r.h / 2;
-    const rooms = () => items.filter(i => i.k === 'room'), roomOf = i => rooms().find(r => inside(i, r));
-    const doorFor = s => { const d = items.filter(i => i.k === 'door'), r = roomOf(s); return d.find(i => r && inside(i, r)) || d[0] || s };
+  <div id="form" hidden>
+    <input id="name" placeholder="Employee name">
+    <input id="eid" placeholder="Employee ID on the scanner">
+    <button id="test">Test scan</button>
+  </div>
+  <div id="log"></div>
+</aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const P=Math.PI,$=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const seat=(x,y,a,id='',name='')=>({k:'seat',x,y,a,id,name});
+const box=(k,a,b,c,d)=>({k,x:(a+c)/2,y:(b+d)/2,w:c-a,h:d-b});
+const base=()=>[
+  box('wall',50,0,250,215),box('wall',95,215,312,460),box('wall',60,460,198,720),box('wall',40,720,175,1152),box('wall',705,0,863,1152),box('wall',625,160,690,240),
+  box('desk',272,140,322,335),box('desk',473,140,611,300),box('desk',462,380,622,848),box('desk',178,875,272,1152),box('desk',500,865,608,1095),
+  seat(345,200,P),seat(355,335,P),seat(450,270,0),seat(632,260,P),
+  seat(438,465,0,'1','Employee 1'),seat(438,625,0,'2','Employee 2'),seat(438,765,0),
+  seat(640,450,P),seat(640,555,P),seat(640,665,P),seat(640,770,P),
+  seat(305,940,P),seat(305,1075,P),seat(660,1000,P)];
+const turn=i=>({...i,x:i.y,y:863-i.x,...(i.w?{w:i.h,h:i.w}:{a:i.a-P/2})});
+const main=list=>[{k:'room',x:576,y:431.5,w:1152,h:863,name:'Main office'},{k:'carpet',x:1000,y:382,w:304,h:447},{k:'door',x:600,y:610,w:150,h:90},...list.map(turn)];
+const defaults=()=>main(base());
+const old=load('office-layout',null);
+let items=load('office-layout-v2',null)||(old?main(old):defaults());
+const inside=(i,r)=>Math.abs(i.x-r.x)<=r.w/2&&Math.abs(i.y-r.y)<=r.h/2;
+const rooms=()=>items.filter(i=>i.k==='room'),roomOf=i=>rooms().find(r=>inside(i,r));
+const doorFor=s=>{const d=items.filter(i=>i.k==='door'),r=roomOf(s);return d.find(i=>r&&inside(i,r))||d[0]||s};
 
-    const R = new THREE.WebGLRenderer({ antialias: true });
-    R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-    const stage = $('#stage'); stage.append(R.domElement);
-    const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 3000);
-    cam.up.set(0, 0, -1);
-    const sun = new THREE.DirectionalLight(0xfff2dd, .45);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    scene.add(sun, sun.target, new THREE.AmbientLight(0xffffff, .65));
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const stage=$('#stage');stage.append(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,-1,1,3000);
+cam.up.set(0,0,-1);
+const sun=new THREE.DirectionalLight(0xfff2dd,.45);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun,sun.target,new THREE.AmbientLight(0xffffff,.65));
 
-    function mesh(p, geo, c, x, y, z) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m }
-    const cube = (p, w, h, d, c, x, y, z) => mesh(p, new THREE.BoxGeometry(w, h, d), c, x, y, z);
-    const ball = (p, c, x, y, z, a, b, d) => { const m = mesh(p, new THREE.SphereGeometry(1, 20, 14), c, x, y, z); m.scale.set(a, b, d); return m };
+function mesh(p,geo,c,x,y,z){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const cube=(p,w,h,d,c,x,y,z)=>mesh(p,new THREE.BoxGeometry(w,h,d),c,x,y,z);
+const ball=(p,c,x,y,z,a,b,d)=>{const m=mesh(p,new THREE.SphereGeometry(1,20,14),c,x,y,z);m.scale.set(a,b,d);return m};
 
-    let B;
-    function fit() {
-      const r = rooms(), x = Math.min(...r.map(i => i.x - i.w / 2)) - 10, y = Math.min(...r.map(i => i.y - i.h / 2)) - 10;
-      B = { x, y, w: Math.max(...r.map(i => i.x + i.w / 2)) + 10 - x, h: Math.max(...r.map(i => i.y + i.h / 2)) + 10 - y };
-      const cx = x + B.w / 2, cy = y + B.h / 2, s = Math.max(B.w, B.h) / 2 + 100;
-      Object.assign(cam, { left: -B.w / 2, right: B.w / 2, top: B.h / 2, bottom: -B.h / 2 }); cam.updateProjectionMatrix();
-      cam.position.set(cx, 1500, cy); cam.lookAt(cx, 0, cy);
-      sun.position.set(cx + 300, 900, cy - 300); sun.target.position.set(cx, 0, cy);
-      Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, far: 4000 }); sun.shadow.camera.updateProjectionMatrix();
-      resize();
-    }
-    const pct = (x, y) => ({ left: (x - B.x) / B.w * 100 + '%', top: (y - B.y) / B.h * 100 + '%' });
-    function label(cls, text) { const t = document.createElement('div'); t.className = cls; t.textContent = text; stage.append(t); return t }
-    function drawRoom(it, hi) {
-      const { x, y, w, h } = it, c = hi ? 0xf0b429 : 0x3a3d42;
-      cube(furn, w, 2, h, 0xd9d6cf, x, -1, y);
-      for (let i = 72; i < w; i += 72)cube(furn, 1, .2, h, 0xbfbcb5, x - w / 2 + i, .2, y);
-      for (let i = 72; i < h; i += 72)cube(furn, w, .2, 1, 0xbfbcb5, x, .2, y - h / 2 + i);
-      for (const d of [-1, 1]) { cube(furn, w, 14, 8, c, x, 7, y + d * h / 2); cube(furn, 8, 14, h, c, x + d * w / 2, 7, y) }
-      Object.assign(label('tag room', it.name).style, pct(x - w / 2 + 12, y - h / 2 + 10));
-    }
+let B;
+function fit(){
+  const r=rooms(),x=Math.min(...r.map(i=>i.x-i.w/2))-10,y=Math.min(...r.map(i=>i.y-i.h/2))-10;
+  B={x,y,w:Math.max(...r.map(i=>i.x+i.w/2))+10-x,h:Math.max(...r.map(i=>i.y+i.h/2))+10-y};
+  const cx=x+B.w/2,cy=y+B.h/2,s=Math.max(B.w,B.h)/2+100;
+  Object.assign(cam,{left:-B.w/2,right:B.w/2,top:B.h/2,bottom:-B.h/2});cam.updateProjectionMatrix();
+  cam.position.set(cx,1500,cy);cam.lookAt(cx,0,cy);
+  sun.position.set(cx+300,900,cy-300);sun.target.position.set(cx,0,cy);
+  Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,far:4000});sun.shadow.camera.updateProjectionMatrix();
+  resize();
+}
+const pct=(x,y)=>({left:(x-B.x)/B.w*100+'%',top:(y-B.y)/B.h*100+'%'});
+function label(cls,text){const t=document.createElement('div');t.className=cls;t.textContent=text;stage.append(t);return t}
+function drawRoom(it,hi){
+  const {x,y,w,h}=it,c=hi?0xf0b429:0x3a3d42;
+  cube(furn,w,2,h,0xd9d6cf,x,-1,y);
+  for(let i=72;i<w;i+=72)cube(furn,1,.2,h,0xbfbcb5,x-w/2+i,.2,y);
+  for(let i=72;i<h;i+=72)cube(furn,w,.2,1,0xbfbcb5,x,.2,y-h/2+i);
+  for(const d of [-1,1]){cube(furn,w,14,8,c,x,7,y+d*h/2);cube(furn,8,14,h,c,x+d*w/2,7,y)}
+  Object.assign(label('tag room',it.name).style,pct(x-w/2+12,y-h/2+10));
+}
 
-    let furn, sel = null, editing = false;
-    const views = new Map(), people = new Map();
-    function build() {
-      if (furn) { furn.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose() } }); scene.remove(furn) }
-      furn = new THREE.Group(); scene.add(furn);
-      document.querySelectorAll('.tag').forEach(e => e.remove()); views.clear();
-      for (const it of items) {
-        const hi = editing && it === sel;
-        if (it.k === 'room') { drawRoom(it, hi); continue }
-        if (it.k !== 'seat') { const [h, y, c] = { wall: [60, 30, 0x6a6d73], desk: [6, 30, 0xf8f6f1], carpet: [1, .5, 0x8e3326], door: [1, 1.2, 0x2f6b4f] }[it.k]; cube(furn, it.w, h, it.h, hi ? 0xf0b429 : c, it.x, y, it.y); continue }
-        const g = new THREE.Group(), c = hi ? 0xf0b429 : 0x1c1d20; g.position.set(it.x, 0, it.y); g.rotation.y = -it.a; furn.add(g);
-        cube(g, 34, 6, 38, c, 0, 18, 0); cube(g, 7, 34, 40, c, -20, 30, 0);
-        for (const z of [-22, 22]) cube(g, 28, 4, 5, 0x8b8e93, -2, 28, z);
-        cube(g, 16, 3, 36, 0x2b2d31, 42, 35, 0);
-        const screen = cube(g, 10, 22, 46, 0x15161a, 67, 45, 0);
-        views.set(it, { screen, tag: label('tag', it.name || it.id || 'Free') });
-      }
-    }
+let furn,sel=null,editing=false;
+const views=new Map(),people=new Map();
+function build(){
+  if(furn){furn.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});scene.remove(furn)}
+  furn=new THREE.Group();scene.add(furn);
+  document.querySelectorAll('.tag').forEach(e=>e.remove());views.clear();
+  for(const it of items){
+    const hi=editing&&it===sel;
+    if(it.k==='room'){drawRoom(it,hi);continue}
+    if(it.k!=='seat'){const [h,y,c]={wall:[60,30,0x6a6d73],desk:[6,30,0xf8f6f1],carpet:[1,.5,0x8e3326],door:[1,1.2,0x2f6b4f]}[it.k];cube(furn,it.w,h,it.h,hi?0xf0b429:c,it.x,y,it.y);continue}
+    const g=new THREE.Group(),c=hi?0xf0b429:0x1c1d20;g.position.set(it.x,0,it.y);g.rotation.y=-it.a;furn.add(g);
+    cube(g,34,6,38,c,0,18,0);cube(g,7,34,40,c,-20,30,0);
+    for(const z of [-22,22])cube(g,28,4,5,0x8b8e93,-2,28,z);
+    cube(g,16,3,36,0x2b2d31,42,35,0);
+    const screen=cube(g,10,22,46,0x15161a,67,45,0);
+    views.set(it,{screen,tag:label('tag',it.name||it.id||'Free')});
+  }
+}
 
-    const SHIRTS = [0x2f6fb0, 0xb5523b, 0x3d8b6d, 0x7a5aa6, 0xc08a2d, 0x4a5568];
-    function makePerson(id) {
-      const g = new THREE.Group(), c = SHIRTS[[...id].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 6];
-      const feet = [-8, 8].map(z => cube(g, 15, 8, 9, 0x202225, 0, 8, z));
-      ball(g, c, 0, 34, 0, 11, 14, 21);
-      const arms = [-18, 18].map(z => cube(g, 24, 7, 7, c, 8, 36, z));
-      ball(g, 0xc98f68, 2, 55, 0, 10, 10, 10); ball(g, 0x231a16, -1, 59, 0, 10.5, 8, 10.5);
-      scene.add(g); return { g, feet, arms, path: [] };
-    }
+const SHIRTS=[0x2f6fb0,0xb5523b,0x3d8b6d,0x7a5aa6,0xc08a2d,0x4a5568];
+function makePerson(id){
+  const g=new THREE.Group(),c=SHIRTS[[...id].reduce((s,ch)=>s+ch.charCodeAt(0),0)%6];
+  const feet=[-8,8].map(z=>cube(g,15,8,9,0x202225,0,8,z));
+  ball(g,c,0,34,0,11,14,21);
+  const arms=[-18,18].map(z=>cube(g,24,7,7,c,8,36,z));
+  ball(g,0xc98f68,2,55,0,10,10,10);ball(g,0x231a16,-1,59,0,10.5,8,10.5);
+  scene.add(g);return {g,feet,arms,path:[]};
+}
 
-    const C = 18, blocked = (x, y) => x < B.x || y < B.y || x > B.x + B.w || y > B.y + B.h || items.some(i => (i.k === 'desk' || i.k === 'wall') && Math.abs(x - i.x) < i.w / 2 + 9 && Math.abs(y - i.y) < i.h / 2 + 9);
-    function route(a, b) {
-      const cell = p => [Math.round(p.x / C), Math.round(p.y / C)], s = cell(a), t = String(cell(b));
-      const from = new Map([[String(s), null]]), q = [s];
-      for (let i = 0; i < q.length && !from.has(t); i++) {
-        const p = q[i];
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-          const n = [p[0] + dx, p[1] + dy], k = String(n);
-          if (from.has(k) || (k !== t && blocked(n[0] * C, n[1] * C))) continue;
-          from.set(k, p); q.push(n);
-        }
-      }
-      const pts = [{ x: b.x, y: b.y }];
-      for (let p = from.has(t) ? cell(b) : null; p; p = from.get(String(p)))pts.unshift({ x: p[0] * C, y: p[1] * C });
-      const clear = (p, r) => { const n = Math.ceil(Math.hypot(r.x - p.x, r.y - p.y) / 6); for (let i = 1; i < n; i++)if (blocked(p.x + (r.x - p.x) * i / n, p.y + (r.y - p.y) * i / n)) return false; return true };
-      const out = []; let cur = a, i = 0;
-      while (i < pts.length) { let j = pts.length - 1; while (j > i && !clear(cur, pts[j])) j--; cur = pts[j]; out.push(cur); i = j + 1 }
-      return out;
+const C=18,blocked=(x,y)=>x<B.x||y<B.y||x>B.x+B.w||y>B.y+B.h||items.some(i=>(i.k==='desk'||i.k==='wall')&&Math.abs(x-i.x)<i.w/2+9&&Math.abs(y-i.y)<i.h/2+9);
+function route(a,b){
+  const cell=p=>[Math.round(p.x/C),Math.round(p.y/C)],s=cell(a),t=String(cell(b));
+  const from=new Map([[String(s),null]]),q=[s];
+  for(let i=0;i<q.length&&!from.has(t);i++){
+    const p=q[i];
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const n=[p[0]+dx,p[1]+dy],k=String(n);
+      if(from.has(k)||(k!==t&&blocked(n[0]*C,n[1]*C)))continue;
+      from.set(k,p);q.push(n);
     }
+  }
+  const pts=[{x:b.x,y:b.y}];
+  for(let p=from.has(t)?cell(b):null;p;p=from.get(String(p)))pts.unshift({x:p[0]*C,y:p[1]*C});
+  const clear=(p,r)=>{const n=Math.ceil(Math.hypot(r.x-p.x,r.y-p.y)/6);for(let i=1;i<n;i++)if(blocked(p.x+(r.x-p.x)*i/n,p.y+(r.y-p.y)*i/n))return false;return true};
+  const out=[];let cur=a,i=0;
+  while(i<pts.length){let j=pts.length-1;while(j>i&&!clear(cur,pts[j]))j--;cur=pts[j];out.push(cur);i=j+1}
+  return out;
+}
 
-    // In or out: odd number of scans today = in. Repeat scans within 60 s are ignored.
-    const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) };
-    let day = today(), scans = load('office-scans-' + day, []);
-    const flips = new Set();
-    function present(id) {
-      let n = 0, last = -1e15;
-      for (const s of scans.filter(s => s.id === id).sort((a, b) => a.t.localeCompare(b.t))) {
-        const t = Date.parse(s.t.replace(' ', 'T'));
-        if (t - last >= 60000) { n++; last = t }
-      }
-      return (n % 2 === 1) !== flips.has(id);
-    }
+// In or out: odd number of scans today = in. Repeat scans within 60 s are ignored.
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let day=today(),scans=load('office-scans-'+day,[]);
+const flips=new Set();
+function present(id){
+  let n=0,last=-1e15;
+  for(const s of scans.filter(s=>s.id===id).sort((a,b)=>a.t.localeCompare(b.t))){
+    const t=Date.parse(s.t.replace(' ','T'));
+    if(t-last>=60000){n++;last=t}
+  }
+  return (n%2===1)!==flips.has(id);
+}
 
-    const pos = p => ({ x: p.g.position.x, y: p.g.position.z });
-    const remove = id => { const p = people.get(id); if (p) { scene.remove(p.g); people.delete(id) } };
-    function sync(animate) {
-      const seats = items.filter(i => i.k === 'seat' && i.id);
-      for (const [id, p] of people) if (!seats.includes(p.seat) || p.seat.id !== id) remove(id);
-      for (const s of seats) {
-        let p = people.get(s.id);
-        if (p && p.seat !== s) continue;
-        const want = present(s.id);
-        if (want && (!p || p.leaving)) {
-          if (!p) { p = Object.assign(makePerson(s.id), { seat: s }); people.set(s.id, p); const o = animate ? doorFor(s) : s; p.g.position.set(o.x, 0, o.y) }
-          p.leaving = false; p.path = animate ? route(pos(p), s) : [];
-        } else if (!want && p && !p.leaving) {
-          if (animate) { p.leaving = true; p.path = route(pos(p), doorFor(s)) } else remove(s.id);
-        }
-      }
-      const ids = [...new Set(seats.map(s => s.id))];
-      $('#count').textContent = `${ids.filter(present).length} of ${ids.length} in the office`;
+const pos=p=>({x:p.g.position.x,y:p.g.position.z});
+const remove=id=>{const p=people.get(id);if(p){scene.remove(p.g);people.delete(id)}};
+function sync(animate){
+  const seats=items.filter(i=>i.k==='seat'&&i.id);
+  for(const [id,p] of people)if(!seats.includes(p.seat)||p.seat.id!==id)remove(id);
+  for(const s of seats){
+    let p=people.get(s.id);
+    if(p&&p.seat!==s)continue;
+    const want=present(s.id);
+    if(want&&(!p||p.leaving)){
+      if(!p){p=Object.assign(makePerson(s.id),{seat:s});people.set(s.id,p);const o=animate?doorFor(s):s;p.g.position.set(o.x,0,o.y)}
+      p.leaving=false;p.path=animate?route(pos(p),s):[];
+    }else if(!want&&p&&!p.leaving){
+      if(animate){p.leaving=true;p.path=route(pos(p),doorFor(s))}else remove(s.id);
     }
+  }
+  const ids=[...new Set(seats.map(s=>s.id))];
+  $('#count').textContent=`${ids.filter(present).length} of ${ids.length} in the office`;
+}
 
-    let prev = 0;
-    function tick(now) {
-      requestAnimationFrame(tick);
-      const dt = Math.min((now - prev) / 1000, .05), t = now / 1000; prev = now;
-      for (const [id, p] of people) {
-        const g = p.g, next = p.path[0];
-        if (next) {
-          const dx = next.x - g.position.x, dz = next.y - g.position.z, d = Math.hypot(dx, dz), step = 140 * dt;
-          if (d <= step) { g.position.set(next.x, 0, next.y); p.path.shift() }
-          else { g.position.x += dx / d * step; g.position.z += dz / d * step; g.rotation.y = -Math.atan2(dz, dx) }
-          p.feet.forEach((f, i) => f.position.x = Math.sin(t * 10 + i * P) * 13);
-          p.arms.forEach((a, i) => a.position.x = -Math.sin(t * 10 + i * P) * 8);
-        } else if (p.leaving) remove(id);
-        else { g.rotation.y = -p.seat.a; p.feet.forEach(f => f.position.x = 14); p.arms.forEach((a, i) => a.position.x = 19 + Math.sin(t * 14 + i * 2) * 2) }
-      }
-      for (const [s, v] of views) {
-        const p = people.get(s.id), mine = p && p.seat === s, at = mine ? pos(p) : s;
-        v.screen.material.color.setHex(mine && !p.path.length && !p.leaving ? 0x58c4ff : 0x15161a);
-        Object.assign(v.tag.style, pct(at.x, at.y));
-        v.tag.classList.toggle('in', !!mine && !p.leaving);
-      }
-      R.render(scene, cam);
-    }
+let prev=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min((now-prev)/1000,.05),t=now/1000;prev=now;
+  for(const [id,p] of people){
+    const g=p.g,next=p.path[0];
+    if(next){
+      const dx=next.x-g.position.x,dz=next.y-g.position.z,d=Math.hypot(dx,dz),step=140*dt;
+      if(d<=step){g.position.set(next.x,0,next.y);p.path.shift()}
+      else{g.position.x+=dx/d*step;g.position.z+=dz/d*step;g.rotation.y=-Math.atan2(dz,dx)}
+      p.feet.forEach((f,i)=>f.position.x=Math.sin(t*10+i*P)*13);
+      p.arms.forEach((a,i)=>a.position.x=-Math.sin(t*10+i*P)*8);
+    }else if(p.leaving)remove(id);
+    else{g.rotation.y=-p.seat.a;p.feet.forEach(f=>f.position.x=14);p.arms.forEach((a,i)=>a.position.x=19+Math.sin(t*14+i*2)*2)}
+  }
+  for(const [s,v] of views){
+    const p=people.get(s.id),mine=p&&p.seat===s,at=mine?pos(p):s;
+    v.screen.material.color.setHex(mine&&!p.path.length&&!p.leaving?0x58c4ff:0x15161a);
+    Object.assign(v.tag.style,pct(at.x,at.y));
+    v.tag.classList.toggle('in',!!mine&&!p.leaving);
+  }
+  R.render(scene,cam);
+}
 
-    function note(text) { const d = document.createElement('div'); d.textContent = text; $('#log').prepend(d); while ($('#log').children.length > 30) $('#log').lastChild.remove() }
-    const url = new URLSearchParams(location.search).get('ws') || `ws://${location.hostname || 'localhost'}:8080`;
-    let opened = 0;
-    function connect() {
-      const ws = new WebSocket(url), status = t => $('#status').textContent = t;
-      ws.onopen = () => { opened = Date.now(); status('Bridge connected') };
-      ws.onclose = () => { status('Bridge offline, retrying…'); setTimeout(connect, 3000) };
-      ws.onmessage = e => {
-        const m = JSON.parse(e.data);
-        if (m.type === 'device') status(m.data.event === 'disconnected' ? 'Scanner offline' : 'Scanner online');
-        if (m.type !== 'attendance') return;
-        const live = Date.now() - opened > 1500; // earlier messages are replayed history
-        for (const r of m.data) {
-          const s = { id: String(r.userId), t: r.device24h || '' };
-          if (!s.t.startsWith(day)) { if (live) note(`Ignored ID ${s.id}, scan dated ${s.t}`); continue }
-          if (scans.some(o => o.id === s.id && o.t === s.t)) continue;
-          scans.push(s);
-          if (live) { const who = items.find(i => i.id === s.id); note(who ? `${who.name || s.id} ${present(s.id) ? 'came in' : 'went out'} at ${s.t.slice(11)}` : `ID ${s.id} has no seat yet`) }
-        }
-        save('office-scans-' + day, scans); sync(live);
-      };
+function note(text){const d=document.createElement('div');d.textContent=text;$('#log').prepend(d);while($('#log').children.length>30)$('#log').lastChild.remove()}
+const url=new URLSearchParams(location.search).get('ws')||`ws://${location.hostname||'localhost'}:8080`;
+let opened=0;
+function connect(){
+  const ws=new WebSocket(url),status=t=>$('#status').textContent=t;
+  ws.onopen=()=>{opened=Date.now();status('Bridge connected')};
+  ws.onclose=()=>{status('Bridge offline, retrying…');setTimeout(connect,3000)};
+  ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.type==='device')status(m.data.event==='disconnected'?'Scanner offline':'Scanner online');
+    if(m.type!=='attendance')return;
+    const live=Date.now()-opened>1500; // earlier messages are replayed history
+    for(const r of m.data){
+      const s={id:String(r.userId),t:r.device24h||''};
+      if(!s.t.startsWith(day)){if(live)note(`Ignored ID ${s.id}, scan dated ${s.t}`);continue}
+      if(scans.some(o=>o.id===s.id&&o.t===s.t))continue;
+      scans.push(s);
+      if(live){const who=items.find(i=>i.id===s.id);note(who?`${who.name||s.id} ${present(s.id)?'came in':'went out'} at ${s.t.slice(11)}`:`ID ${s.id} has no seat yet`)}
     }
-    setInterval(() => { if (today() !== day) { day = today(); scans = []; flips.clear(); sync(true) } }, 30000);
+    save('office-scans-'+day,scans);sync(live);
+  };
+}
+setInterval(()=>{if(today()!==day){day=today();scans=[];flips.clear();sync(true)}},30000);
 
-    function refresh() { save('office-layout-v2', items); fit(); build(); for (const id of [...people.keys()]) remove(id); sync(false) }
-    function select(it) {
-      sel = it; const s = it?.k === 'seat', r = it?.k === 'room'; $('#form').hidden = !s && !r; $('#eid').hidden = $('#test').hidden = !s;
-      if (s || r) { $('#name').value = it.name; $('#name').placeholder = r ? 'Room name' : 'Employee name'; $('#eid').value = it.id || '' }
-      build();
-    }
-    $('#edit').onclick = e => { editing = !editing; $('#tools').hidden = !editing; e.target.textContent = editing ? 'Done editing' : 'Edit layout'; select(null) };
-    let drag = null;
-    const point = e => { const r = stage.getBoundingClientRect(); return { x: B.x + (e.clientX - r.left) / r.width * B.w, y: B.y + (e.clientY - r.top) / r.height * B.h } };
-    stage.onpointerdown = e => {
-      if (!editing) return;
-      const m = point(e), hit = items.filter(i => Math.abs(m.x - i.x) < (i.w || 46) / 2 && Math.abs(m.y - i.y) < (i.h || 46) / 2);
-      const rank = { room: 0, carpet: 1, door: 2, desk: 3, wall: 3, seat: 4 }, it = hit.sort((a, b) => rank[a.k] - rank[b.k]).pop() || null;
-      select(it);
-      if (it) {
-        const kids = it.k === 'room' ? items.filter(i => i.k !== 'room' && inside(i, it)) : [];
-        drag = { all: [it, ...kids], it, dx: it.x - m.x, dy: it.y - m.y }; stage.setPointerCapture(e.pointerId);
-      }
-    };
-    stage.onpointermove = e => {
-      if (!drag) return;
-      const m = point(e), mx = Math.round((m.x + drag.dx - drag.it.x) / 5) * 5, my = Math.round((m.y + drag.dy - drag.it.y) / 5) * 5;
-      for (const i of drag.all) { i.x += mx; i.y += my }
-      build();
-    };
-    stage.onpointerup = () => { if (drag) { drag = null; refresh() } };
-    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-      const k = b.dataset.add, c = (sel && roomOf(sel)) || rooms()[0], it = k === 'seat' ? seat(c.x, c.y, 0) : { k, x: c.x, y: c.y, w: 100, h: k === 'wall' ? 20 : 60 };
-      items.push(it); select(it); refresh();
-    });
-    document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => {
-      if (!sel || !sel.w) return;
-      const room = sel.k === 'room', [w, h] = b.dataset.size.split(',').map(n => n * (room ? 5 : 1));
-      const nw = Math.max(room ? 200 : 20, sel.w + w), nh = Math.max(room ? 200 : 20, sel.h + h);
-      if (room) { sel.x += (nw - sel.w) / 2; sel.y += (nh - sel.h) / 2 }
-      sel.w = nw; sel.h = nh; refresh();
-    });
-    $('#rotate').onclick = () => { if (!sel || sel.k === 'room') return; if (sel.k === 'seat') sel.a += P / 2; else[sel.w, sel.h] = [sel.h, sel.w]; refresh() };
-    $('#del').onclick = () => {
-      if (!sel) return; const r = sel.k === 'room';
-      if (r && (rooms().length < 2 || !confirm('Delete this room and everything in it?'))) return;
-      items = items.filter(i => i !== sel && !(r && i.k !== 'room' && inside(i, sel))); sel = null; refresh(); select(null);
-    };
-    function addRoom(below) {
-      const c = (sel && roomOf(sel)) || rooms()[0], w = below ? c.w : 600, h = below ? 450 : c.h;
-      const x = below ? c.x - c.w / 2 + w / 2 : Math.max(...rooms().map(r => r.x + r.w / 2)) + w / 2;
-      const y = below ? Math.max(...rooms().map(r => r.y + r.h / 2)) + h / 2 : c.y - c.h / 2 + h / 2;
-      const r = { k: 'room', x, y, w, h, name: 'Room ' + (rooms().length + 1) };
-      items.push(r, { k: 'door', x, y: y + h / 2 - 50, w: 150, h: 90 }); sel = r; refresh(); select(r);
-    }
-    $('#right').onclick = () => addRoom(false); $('#below').onclick = () => addRoom(true);
-    $('#copy').onclick = () => {
-      if (!sel) return; const r = sel.k === 'room';
-      const dx = r ? Math.max(...rooms().map(i => i.x + i.w / 2)) - (sel.x - sel.w / 2) : 60;
-      const made = (r ? items.filter(i => i === sel || (i.k !== 'room' && inside(i, sel))) : [sel]).map(i => ({ ...i, x: i.x + dx, ...(i.k === 'seat' ? { id: '', name: '' } : {}) }));
-      if (r) made.find(i => i.k === 'room').name += ' copy';
-      items.push(...made); sel = made.find(i => i.k === sel.k); refresh(); select(sel);
-    };
-    $('#name').onchange = e => { sel.name = e.target.value.trim(); refresh() };
-    $('#eid').onchange = e => { sel.id = e.target.value.trim(); refresh() };
-    $('#test').onclick = () => { if (!sel.id) return note('Enter an employee ID first'); flips.has(sel.id) ? flips.delete(sel.id) : flips.add(sel.id); sync(true) };
-    $('#export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(items)], { type: 'application/json' })); a.download = 'office-layout.json'; a.click() };
-    $('#import').onclick = () => $('#file').click();
-    $('#file').onchange = async e => { try { const list = JSON.parse(await e.target.files[0].text()); items = list.some(i => i.k === 'room') ? list : main(list); sel = null; refresh(); select(null) } catch { note('That file is not a saved layout') } e.target.value = '' };
-    $('#reset').onclick = () => { if (confirm('Replace your layout with the starting one?')) { items = defaults(); select(null); refresh() } };
+function refresh(){save('office-layout-v2',items);fit();build();for(const id of [...people.keys()])remove(id);sync(false)}
+function select(it){
+  sel=it;const s=it?.k==='seat',r=it?.k==='room';$('#form').hidden=!s&&!r;$('#eid').hidden=$('#test').hidden=!s;
+  if(s||r){$('#name').value=it.name;$('#name').placeholder=r?'Room name':'Employee name';$('#eid').value=it.id||''}
+  build();
+}
+$('#edit').onclick=e=>{editing=!editing;$('#tools').hidden=!editing;e.target.textContent=editing?'Done editing':'Edit layout';select(null)};
+let drag=null;
+const point=e=>{const r=stage.getBoundingClientRect();return{x:B.x+(e.clientX-r.left)/r.width*B.w,y:B.y+(e.clientY-r.top)/r.height*B.h}};
+stage.onpointerdown=e=>{
+  if(!editing)return;
+  const m=point(e),hit=items.filter(i=>Math.abs(m.x-i.x)<(i.w||46)/2&&Math.abs(m.y-i.y)<(i.h||46)/2);
+  const rank={room:0,carpet:1,door:2,desk:3,wall:3,seat:4},it=hit.sort((a,b)=>rank[a.k]-rank[b.k]).pop()||null;
+  select(it);
+  if(it){
+    const kids=it.k==='room'?items.filter(i=>i.k!=='room'&&inside(i,it)):[];
+    drag={all:[it,...kids],it,dx:it.x-m.x,dy:it.y-m.y};stage.setPointerCapture(e.pointerId);
+  }
+};
+stage.onpointermove=e=>{
+  if(!drag)return;
+  const m=point(e),mx=Math.round((m.x+drag.dx-drag.it.x)/5)*5,my=Math.round((m.y+drag.dy-drag.it.y)/5)*5;
+  for(const i of drag.all){i.x+=mx;i.y+=my}
+  build();
+};
+stage.onpointerup=()=>{if(drag){drag=null;refresh()}};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.add,c=(sel&&roomOf(sel))||rooms()[0],it=k==='seat'?seat(c.x,c.y,0):{k,x:c.x,y:c.y,w:100,h:k==='wall'?20:60};
+  items.push(it);select(it);refresh();
+});
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{
+  if(!sel||!sel.w)return;
+  const room=sel.k==='room',[w,h]=b.dataset.size.split(',').map(n=>n*(room?5:1));
+  const nw=Math.max(room?200:20,sel.w+w),nh=Math.max(room?200:20,sel.h+h);
+  if(room){sel.x+=(nw-sel.w)/2;sel.y+=(nh-sel.h)/2}
+  sel.w=nw;sel.h=nh;refresh();
+});
+$('#rotate').onclick=()=>{if(!sel||sel.k==='room')return;if(sel.k==='seat')sel.a+=P/2;else[sel.w,sel.h]=[sel.h,sel.w];refresh()};
+$('#del').onclick=()=>{
+  if(!sel)return;const r=sel.k==='room';
+  if(r&&(rooms().length<2||!confirm('Delete this room and everything in it?')))return;
+  items=items.filter(i=>i!==sel&&!(r&&i.k!=='room'&&inside(i,sel)));sel=null;refresh();select(null);
+};
+function addRoom(below){
+  const c=(sel&&roomOf(sel))||rooms()[0],w=below?c.w:600,h=below?450:c.h;
+  const x=below?c.x-c.w/2+w/2:Math.max(...rooms().map(r=>r.x+r.w/2))+w/2;
+  const y=below?Math.max(...rooms().map(r=>r.y+r.h/2))+h/2:c.y-c.h/2+h/2;
+  const r={k:'room',x,y,w,h,name:'Room '+(rooms().length+1)};
+  items.push(r,{k:'door',x,y:y+h/2-50,w:150,h:90});sel=r;refresh();select(r);
+}
+$('#right').onclick=()=>addRoom(false);$('#below').onclick=()=>addRoom(true);
+$('#copy').onclick=()=>{
+  if(!sel)return;const r=sel.k==='room';
+  const dx=r?Math.max(...rooms().map(i=>i.x+i.w/2))-(sel.x-sel.w/2):60;
+  const made=(r?items.filter(i=>i===sel||(i.k!=='room'&&inside(i,sel))):[sel]).map(i=>({...i,x:i.x+dx,...(i.k==='seat'?{id:'',name:''}:{})}));
+  if(r)made.find(i=>i.k==='room').name+=' copy';
+  items.push(...made);sel=made.find(i=>i.k===sel.k);refresh();select(sel);
+};
+$('#name').onchange=e=>{sel.name=e.target.value.trim();refresh()};
+$('#eid').onchange=e=>{sel.id=e.target.value.trim();refresh()};
+$('#test').onclick=()=>{if(!sel.id)return note('Enter an employee ID first');flips.has(sel.id)?flips.delete(sel.id):flips.add(sel.id);sync(true)};
+$('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='office-layout.json';a.click()};
+$('#import').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const list=JSON.parse(await e.target.files[0].text());items=list.some(i=>i.k==='room')?list:main(list);sel=null;refresh();select(null)}catch{note('That file is not a saved layout')}e.target.value=''};
+$('#reset').onclick=()=>{if(confirm('Replace your layout with the starting one?')){items=defaults();select(null);refresh()}};
 
-    function resize() {
-      const r = $('#wrap').getBoundingClientRect(), k = Math.min(r.width / B.w, r.height / B.h);
-      stage.style.width = B.w * k + 'px'; stage.style.height = B.h * k + 'px'; R.setSize(B.w * k, B.h * k, false);
-    }
-    addEventListener('resize', resize);
-    fit(); build(); sync(false); connect(); requestAnimationFrame(tick);
-  </script>
+function resize(){
+  const r=$('#wrap').getBoundingClientRect(),k=Math.min(r.width/B.w,r.height/B.h);
+  stage.style.width=B.w*k+'px';stage.style.height=B.h*k+'px';R.setSize(B.w*k,B.h*k,false);
+}
+addEventListener('resize',resize);
+fit();build();sync(false);connect();requestAnimationFrame(tick);
+</script>
 </body>
-
 </html>
