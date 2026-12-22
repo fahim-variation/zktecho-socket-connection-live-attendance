@@ -4,7 +4,7 @@ module.exports = {
   // Your F18 scanner: IP 192.168.50.33. In PUSH mode the DEVICE connects to us,
   // so this IP is only used to (a) verify incoming connections and (b) help you
   // cross-check the device's own network settings.
-  deviceIp: "192.168.50.33",
+  deviceIp: "192.168.50.30",
 
   // Only accept push connections from these IPs (empty array = accept any device).
   //   '192.168.50.33' → your real F18 scanner
