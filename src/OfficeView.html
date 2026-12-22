@@ -735,10 +735,9 @@ function atDoor(p){
   const d=p.exit;if(!d)return false;
   return Math.abs(p.g.position.x-d.x)<=d.w/2+10&&Math.abs(p.g.position.z-d.y)<=d.h/2+10;
 }
+// employees may walk through each other, so only furniture blocks a spawn point
 function spawnClear(pt){
-  if(blockedAt(pt.x,pt.y))return false;
-  for(const o of people.values())if(Math.hypot(pt.x-o.g.position.x,pt.y-o.g.position.z)<GAP+2)return false;
-  return true;
+  return !blockedAt(pt.x,pt.y);
 }
 function addPerson(id,seat,x,z,animate){
   const p=createPerson(seat);p.seat=seat;p.g.position.set(x,0,z);
@@ -753,13 +752,9 @@ function removePerson(id){
   scene.remove(p.g);p.g.traverse(o=>{if(o.isMesh)disposeObj(o)});
   people.delete(id);
 }
+// employees may walk through each other, but never through furniture or walls
 function canOccupy(p,x,y){
-  if(blockedFor(p,x,y))return false;
-  for(const o of people.values()){
-    if(o===p)continue;
-    if(Math.hypot(x-o.g.position.x,y-o.g.position.z)<GAP)return false;
-  }
-  return true;
+  return !blockedFor(p,x,y);
 }
 function walkStep(p,dt){
   const g=p.g,next=p.path[0];
