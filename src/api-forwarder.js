@@ -64,6 +64,7 @@ class ApiForwarder {
     const url = new URL(this.baseUrl);
     url.searchParams.set("finger_id", fingerId);
     url.searchParams.set("in_out_time", inOutTime);
+    url.searchParams.set("check_type", "fingerPrint");
 
     this._request(url)
       .then((body) => {
