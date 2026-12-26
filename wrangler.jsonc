@@ -27,9 +27,9 @@
     "DEVICE_TIMEZONE": "",
     // Step 2 if the scanner clock is still wrong: shift the Date header the scanner syncs from
     // (minutes the scanner ends up AHEAD, e.g. 120). Check with: curl -sI http://<domain>/iclock/getrequest?SN=x
-    "DEVICE_DATE_SHIFT_MIN": "120",
+    "DEVICE_DATE_SHIFT_MIN": "0",
     // Step 3, last resort: correct the times in the data itself (minutes to ADD, e.g. -120).
-    "DEVICE_CLOCK_CORRECTION_MIN": "0",
+    "DEVICE_CLOCK_CORRECTION_MIN": "-120",
     "OFFLINE_AFTER_SEC": "300",
     // Only these scanner serial numbers are accepted. Cloudflare hides the
     // scanner's IP behind its proxy, so the serial is the allow-list.
