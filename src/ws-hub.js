@@ -1,76 +1,152 @@
 /**
- * WebSocket broadcaster + dashboard host.
+ * Node HTTP + WebSocket host for the bridge.
  *
- * A single HTTP server on wsPort serves:
- *   GET /            → live status dashboard page (src/dashboard.js)
- *   GET /health      → {"ok":true,...}
- *   Upgrade to WS    → realtime events to API clients & dashboard
+ * One server on wsPort serves:
+ *   GET  /                 live operations dashboard      (public/index.html)
+ *   GET  /office           Office floor-plan live view    (src/OfficeView.html)
+ *   GET  /api/*, /health   dashboard REST API             (src/core/api.js)
+ *   WS   /  or /ws         realtime events (snapshot first, then live)
  *
- * Server-side state makes refreshing the page lossless:
- *   lastDevice  → replayed to every new WS client (status card is instant)
- *   scanHistory → last N scans replayed so history survives refresh
+ * All behaviour comes from BridgeCore; this class is only the Node transport.
  */
-const http = require('http');
-const { WebSocketServer } = require('ws');
-const logger = require('./logger');
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { WebSocketServer } = require("ws");
+const logger = require("./logger");
+const { routeApi, tokenFrom, isAuthorised } = require("./core/api");
+const { patchOffice } = require("./core/office-patch");
 
-const SCAN_HISTORY_LIMIT = 50;
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
+const OFFICE_FILE = path.join(__dirname, "OfficeView.html");
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
+  ".ico": "image/x-icon",
+};
 
 class WsHub {
-  constructor(port) {
+  /**
+   * @param {number} port
+   * @param {{token?: string}} [opts]
+   */
+  constructor(port, opts = {}) {
     this.port = port;
+    this.token = opts.token || "";
+    this.core = null;
     this.httpServer = null;
     this.wss = null;
     this.connectedClients = 0;
-    // The device's CURRENT authoritative state — defaults to "unknown",
-    // which the UI shows as its initial "Waiting" pose, NOT as "disconnected".
-    this.lastDevice = { event: null, serialNumber: null, at: null };
-    this.scanHistory = [];
+  }
+
+  /** @param {import('./core/bridge').BridgeCore} core */
+  attachCore(core) {
+    this.core = core;
   }
 
   start() {
     this.httpServer = http.createServer((req, res) => {
-      // NOTE: Dashboard (registered after start) replaces this handler entirely.
-      if (!this._routes) {
-        res.writeHead(200, { 'Content-Type': 'text/plain' });
-        res.end('ok');
-      }
+      this.onRequest(req, res).catch((e) => {
+        logger.err("UI", `Request failed: ${e.message}`);
+        if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/plain" });
+        res.end("internal error");
+      });
     });
 
-    this.httpServer.on('error', (e) => {
-      if (e.code === 'EADDRINUSE') {
-        logger.err('WS', `Port ${this.port} is already in use!`);
-        logger.err('WS', `→ Fix: kill the old process:  sudo lsof -t -i :${this.port} | xargs kill`);
+    this.httpServer.on("error", (e) => {
+      if (e.code === "EADDRINUSE") {
+        logger.err("WS", `Port ${this.port} is already in use!`);
+        logger.err("WS", `→ Fix: kill the old process:  sudo lsof -t -i :${this.port} | xargs kill`);
         process.exit(1);
       }
-      logger.err('WS', `WebSocket error: ${e.message}`);
+      logger.err("WS", `WebSocket error: ${e.message}`);
     });
 
-    this.wss = new WebSocketServer({ server: this.httpServer });
+    this.wss = new WebSocketServer({
+      server: this.httpServer,
+      verifyClient: (info, done) => {
+        const url = new URL(info.req.url, "http://x");
+        const ok = isAuthorised(
+          this.token,
+          tokenFrom(info.req.headers.authorization, Object.fromEntries(url.searchParams)),
+        );
+        done(ok, 401, "Unauthorised");
+      },
+    });
+
     this.httpServer.listen(this.port, () => {
-      logger.ok('WS', `WS + dashboard listening on http://0.0.0.0:${this.port}`);
+      logger.ok("WS", `Dashboard + WebSocket listening on http://0.0.0.0:${this.port}`);
     });
 
-    this.wss.on('connection', (socket, req) => {
+    this.wss.on("connection", async (socket, req) => {
       this.connectedClients++;
-      logger.ok('WS', `Client connected (${req.socket.remoteAddress}) — ${this.connectedClients} client(s) online`);
-
-      // ── Catch-up for refreshes / late joiners ──
-      // Only send a device state we actually KNOW. If nothing is known yet,
-      // send NOTHING — the page keeps its "Waiting…" pose until real news.
-      if (this.lastDevice.event) {
-        socket.send(JSON.stringify({ type: 'device', data: this.lastDevice }));
+      logger.ok("WS", `Client connected (${req.socket.remoteAddress}) — ${this.connectedClients} client(s) online`);
+      try {
+        for (const msg of await this.core.replay()) socket.send(JSON.stringify(msg));
+      } catch (e) {
+        logger.err("WS", `Replay failed: ${e.message}`);
       }
-      // Replay scan history so the feed isn't empty after a refresh
-      if (this.scanHistory.length) {
-        socket.send(JSON.stringify({ type: 'attendance', data: this.scanHistory }));
-      }
-
-      socket.on('close', () => {
+      socket.on("close", () => {
         this.connectedClients--;
-        logger.log('WS', `Client disconnected — ${this.connectedClients} client(s) online`);
+        logger.log("WS", `Client disconnected — ${this.connectedClients} client(s) online`);
       });
-      socket.on('error', () => {});
+      socket.on("error", () => {});
+    });
+  }
+
+  async onRequest(req, res) {
+    const url = new URL(req.url || "/", "http://localhost");
+    const params = Object.fromEntries(url.searchParams);
+
+    const api = await routeApi(
+      this.core,
+      { method: req.method, pathname: url.pathname, params, authorization: req.headers.authorization },
+      { token: this.token },
+    );
+    if (api) {
+      res.writeHead(api.status, api.headers);
+      res.end(api.body);
+      return;
+    }
+
+    if (url.pathname === "/office" || url.pathname === "/OfficeView.html") {
+      return this.sendOffice(res);
+    }
+    const rel = url.pathname === "/" ? "/index.html" : url.pathname;
+    const file = path.normalize(path.join(PUBLIC_DIR, rel));
+    if (!file.startsWith(PUBLIC_DIR + path.sep)) {
+      res.writeHead(403, { "Content-Type": "text/plain" });
+      return res.end("forbidden");
+    }
+    return this.sendFile(res, file);
+  }
+
+  sendOffice(res) {
+    fs.readFile(OFFICE_FILE, "utf8", (err, html) => {
+      if (err) {
+        res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("Office view file not found: " + OFFICE_FILE);
+      }
+      res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-store" });
+      res.end(patchOffice(html));
+    });
+  }
+
+  sendFile(res, file) {
+    fs.readFile(file, (err, data) => {
+      if (err) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("not found");
+      }
+      res.writeHead(200, {
+        "Content-Type": TYPES[path.extname(file)] || "application/octet-stream",
+        "Cache-Control": "no-store",
+      });
+      res.end(data);
     });
   }
 
@@ -83,25 +159,11 @@ class WsHub {
   }
 
   broadcast(payload) {
+    if (!this.wss) return;
     const msg = JSON.stringify(payload);
     for (const client of this.wss.clients) {
       if (client.readyState === 1 /* OPEN */) client.send(msg);
     }
-  }
-
-  /** Attendance pipeline: keep server-side history + fan out */
-  addScans(records) {
-    this.scanHistory.unshift(...records);
-    if (this.scanHistory.length > SCAN_HISTORY_LIMIT) {
-      this.scanHistory.length = SCAN_HISTORY_LIMIT;
-    }
-    this.broadcast({ type: 'attendance', data: records });
-  }
-
-  /** Device lifecycle (single source of truth for status card) */
-  setDeviceState(event, serialNumber) {
-    this.lastDevice = { event, serialNumber, at: new Date().toISOString() };
-    this.broadcast({ type: 'device', data: this.lastDevice });
   }
 }
 

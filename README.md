@@ -54,11 +54,25 @@ sudo ufw allow 8080/tcp     # Office view + WebSocket clients
 On the F18: `Menu → COMM → Cloud Server (ADMS)`
 → Server Address = your PC's IP, Server Port = `4370`, Enable = on.
 
+## Dashboard
+
+Open `http://<YOUR-PC-IP>:8080/` (or `http://localhost:8080/`). It shows today's scans,
+people and last scan, scans per hour, each scanner's status, delivery to the HR API,
+and a searchable, exportable scan list. It updates live. History is kept in
+`data/scans.jsonl`, so it survives a restart (set `dataFile: false` in `config.js` to keep it in memory only).
+
+- **Password:** set `dashboardToken` in `config.js`. The dashboard then asks for it once. Scripts send it as `Authorization: Bearer <token>`.
+- **Time zone:** `timezone` in `config.js` decides what "today" means. Scan times are always shown exactly as the scanner sent them.
+- **HR delivery:** a failed send is retried after 30 s, 2 min and 10 min, then shown as *Failed* with a **Retry send** button. A retry after a timeout can reach HR twice if the first request actually got through.
+- **Check:** `npm test` runs the automated tests.
+
+Run on Cloudflare instead of a PC: see **[CLOUDFLARE.md](CLOUDFLARE.md)**.
+
 ## Office view
 
-Open `http://<YOUR-PC-IP>:8080/` (or `http://localhost:8080/`).
+Open `http://<YOUR-PC-IP>:8080/office`.
 The page connects to the WebSocket of the same host on port 8080 by itself.
-To use another bridge, add `?ws=ws://<host>:<port>` to the URL.
+When a dashboard password is set, open it once as `/office?token=<password>`; the browser remembers it.
 
 The page shows:
 

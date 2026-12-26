@@ -1,0 +1,49 @@
+{
+  // Cloudflare deployment of the ZKTeco attendance bridge.
+  // Deploy:  npm run deploy      Local Worker simulation:  npm run dev:cf
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zkteco-attendance-bridge",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+
+  // The dashboard (public/) is served as static assets. Only these paths run
+  // the Worker; everything else is a static file.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/iclock/*", "/api/*", "/ws", "/health"]
+  },
+
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "BridgeHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BridgeHub"] }],
+
+  // Non-secret settings. The dashboard password is a SECRET, not a var:
+  //   npx wrangler secret put DASHBOARD_TOKEN
+  "vars": {
+    "TIMEZONE": "Asia/Dhaka",
+    // Optional time zone sent to the scanner in the handshake (hours east of UTC, e.g. "6"). Empty = send nothing.
+    "DEVICE_TIMEZONE": "",
+    // Step 2 if the scanner clock is still wrong: shift the Date header the scanner syncs from
+    // (minutes the scanner ends up AHEAD, e.g. 120). Check with: curl -sI http://<domain>/iclock/getrequest?SN=x
+    "DEVICE_DATE_SHIFT_MIN": "120",
+    // Step 3, last resort: correct the times in the data itself (minutes to ADD, e.g. -120).
+    "DEVICE_CLOCK_CORRECTION_MIN": "0",
+    "OFFLINE_AFTER_SEC": "300",
+    // Only these scanner serial numbers are accepted. Cloudflare hides the
+    // scanner's IP behind its proxy, so the serial is the allow-list.
+    // Empty string = accept any serial (not recommended on the public internet).
+    "ALLOWED_SERIALS": "CGT9214460416",
+    "HR_ENABLED": "true",
+    "HR_API_URL": "https://hr.variationbd.com/api/attendnance",
+    "HR_TIMEOUT_MS": "10000",
+    // Seconds to wait before each retry of a failed HR delivery.
+    "HR_RETRY_DELAYS_SEC": "30,120,600"
+  },
+
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Attendance bridge</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b6b5f'/%3E%3Cpath d='M11 22c0-6 1-10 5-10s5 3 5 7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M8 20c0-8 3-12 8-12s8 4 8 11' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before first paint (no flash).
+    try { var t = localStorage.getItem('bridge-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#scans-title">Skip to scans</a>
+
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M11 22c0-6 1-10 5-10s5 3 5 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8 20c0-8 3-12 8-12s8 4 8 11" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <h1>Attendance bridge</h1>
+        <span id="runtime-tag" class="tag plain info" hidden></span>
+      </div>
+      <div class="top-actions">
+        <span id="live-pill" class="tag" role="status">Connecting</span>
+        <a class="btn" href="office" id="office-link"><span class="label-long">Office view</span><span class="label-short">Office</span></a>
+        <button class="btn" id="theme-btn" type="button">Theme</button>
+        <button class="btn" id="signout-btn" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="gate-slot" hidden></main>
+
+  <main class="wrap" id="app" aria-busy="true">
+    <div id="banner" hidden></div>
+
+    <section class="kpis" aria-label="Today at a glance" id="kpis"></section>
+
+    <div class="split">
+      <section class="card" aria-labelledby="chart-title" id="chart-card">
+        <div class="card-head">
+          <h2 id="chart-title">Scans per hour today</h2>
+          <button class="btn small" id="chart-toggle" type="button" aria-pressed="false">Show as table</button>
+        </div>
+        <div class="card-body" id="chart-body"></div>
+      </section>
+
+      <section class="card" aria-labelledby="devices-title">
+        <div class="card-head"><h2 id="devices-title">Scanners</h2></div>
+        <div class="card-body devices" id="devices"></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="scans-title">
+      <div class="card-head"><h2 id="scans-title">Scans</h2><span id="scans-meta" class="muted small"></span></div>
+      <form class="toolbar" id="filters" role="search" aria-label="Filter scans">
+        <div class="field"><label for="f-date">Date</label><input id="f-date" type="date"></div>
+        <div class="field"><label for="f-q">Employee ID</label><input id="f-q" type="search" inputmode="numeric" autocomplete="off" maxlength="40"></div>
+        <div class="field" id="f-sn-field" hidden><label for="f-sn">Scanner</label><select id="f-sn"></select></div>
+        <div class="field"><label for="f-hr">HR delivery</label>
+          <select id="f-hr">
+            <option value="">Any</option><option value="sent">Sent</option><option value="pending">Pending</option>
+            <option value="retry">Retrying</option><option value="failed">Failed</option>
+          </select>
+        </div>
+        <button class="btn ghost" type="button" id="f-today">Today</button>
+        <button class="btn ghost" type="button" id="f-alldates">All dates</button>
+        <a class="btn spacer" id="export-btn" href="#" download="attendance.csv">Export CSV</a>
+      </form>
+      <div class="chips" id="chips" hidden aria-label="Active filters"></div>
+      <div id="scans-body" aria-live="off"></div>
+      <div class="pager" id="pager" hidden>
+        <span class="count" id="count"></span>
+        <button class="btn small" type="button" id="prev">Previous</button>
+        <button class="btn small" type="button" id="next">Next</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="events-title">
+      <div class="card-head"><h2 id="events-title">Recent events</h2></div>
+      <div class="card-body" id="events"></div>
+    </section>
+  </main>
+
+  <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

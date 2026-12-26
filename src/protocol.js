@@ -49,6 +49,11 @@ function baseCommand(segment) {
   return String(segment || '').trim().split(/\s+/)[0] || '';
 }
 
+/** Accept a Buffer (Node) or a string (Workers) and return latin1 text. */
+function toText(input) {
+  return typeof input === 'string' ? input : input.toString('latin1');
+}
+
 /** Regex to strip header line into key/value pairs. */
 function parseHeader(line) {
   const parts = line.split('\t');
@@ -66,7 +71,7 @@ function parseHeader(line) {
 /** Parse device options bytes into a JS object. */
 function parseOptions(buffer) {
   const out = {};
-  const text = buffer.toString('latin1');
+  const text = toText(buffer);
   for (const line of text.split('\n')) {
     const idx = line.indexOf('=');
     if (idx > 0) {
@@ -95,7 +100,7 @@ function parseOptions(buffer) {
  * and monotonic, which matches what the device's own log index reflects.
  */
 function parseAttLog(buffer, requestId) {
-  const text = buffer.toString('latin1');
+  const text = toText(buffer);
   const records = [];
   const lines = text.split('\n');
 
@@ -208,6 +213,7 @@ function humanVerifyMode(code) {
 }
 
 module.exports = {
+  toText,
   CMD,
   DATA_CMD,
   parseHeader,

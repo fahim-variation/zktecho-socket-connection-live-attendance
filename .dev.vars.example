@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `npm run dev:cf` (never commit .dev.vars).
+# Leave empty to run the local Worker without a dashboard password.
+DASHBOARD_TOKEN=

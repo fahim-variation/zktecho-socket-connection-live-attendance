@@ -11,3 +11,7 @@ AGENTS.md
 skill-instructions.md
 skills-lock.json
 DESIGN-SKILLS-GUIDE.md
+data/
+.wrangler/
+.dev.vars
+public/office.html

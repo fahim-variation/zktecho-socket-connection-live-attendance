@@ -1,13 +1,20 @@
 {
   "name": "zkteco-f18-websocket",
   "version": "1.0.0",
-  "description": "Real-time WebSocket bridge for ZKTeco F18 access control & time attendance (device pushes data, server broadcasts to a WebSocket API)",
+  "description": "Real-time ZKTeco F18 attendance bridge \u2014 runs locally (Node) or on Cloudflare (Workers + Durable Objects), with a live dashboard",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node tests/simulate-device.js"
+    "test": "node --test tests/core.test.js tests/node-e2e.test.js",
+    "test:sim": "node tests/simulate-device.js",
+    "test:worker": "node tests/worker-e2e.js",
+    "check:contrast": "node scripts/contrast.js",
+    "build:public": "node scripts/build-public.js",
+    "dev:cf": "npm run build:public && wrangler dev",
+    "deploy": "npm run build:public && wrangler deploy",
+    "deploy:dry": "npm run build:public && wrangler deploy --dry-run"
   },
   "keywords": [
     "zkteco",
@@ -19,6 +26,12 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

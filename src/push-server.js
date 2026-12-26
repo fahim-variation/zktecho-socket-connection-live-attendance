@@ -79,12 +79,14 @@ class PushServer {
     this.offlineAfterSec = offlineAfterSec;
     this.showRawData = showRawData;
     this.devices = new Map(); // sn -> DeviceSession
-    this.deviceInfo = new Map(); // sn -> latest self-reported info (firmware, counts…)
     this.server = null;
-    // Last device clock string seen in any OPLOG row (per SN), so scans in
-    // LATER bodies (without OPLOG) still get the machine's verbatim time.
-    this.lastDeviceClocks = new Map(); // sn -> 'YYYY-MM-DD HH:MM:SS'
+    this.core = null; // BridgeCore — attached by src/index.js before start()
     this.httpHandler = new HttpAdmsHandler(this, showRawData);
+  }
+
+  /** @param {import('./core/bridge').BridgeCore} core */
+  attachCore(core) {
+    this.core = core;
   }
 
   start() {
@@ -187,7 +189,9 @@ class PushServer {
         }
       }
       if (session.mode === "http") {
-        this.httpHandler.feed(session, chunk);
+        this.httpHandler.feed(session, chunk).catch((e) =>
+          logger.err("HTTP", `Unhandled: ${e.message}`),
+        );
       } else {
         session.buffer = Buffer.concat([session.buffer, chunk]);
         this.processBuffer(session, remote);
@@ -202,7 +206,7 @@ class PushServer {
       // HTTP-ADMS makes a NEW TCP connection for EVERY request/poll (~3s apart).
       // Logging each one as connect/disconnect is pure noise, so for http-mode
       // sessions the real online/offline is tracked via idle timeout in
-      // HttpAdmsHandler.touchOnline(). Only raw-line sessions log lifecycle here.
+      // BridgeCore.sweep(). Only raw-line sessions log lifecycle here.
       if (session.mode === "line") {
         logger.log("PUSH", `Device ${session.sn || remote} disconnected`);
         if (session.sn) this.devices.delete(session.sn);
@@ -375,27 +379,6 @@ class PushServer {
   }
 }
 
-/**
- * Decode the machine's self-reported INFO string, e.g.
- *   "Ver 8.0.4.4-20191016,55,41,63967,192.168.50.30,10,-1,0,0,101"
- * Layout follows the ZKTeco ADMS push spec as understood here: firmware,
- * enrolled users, enrolled fingerprints, stored attendance logs, device IP,
- * fingerprint-algorithm version; the remaining columns are kept verbatim.
- */
-function parseDeviceInfo(info) {
-  const p = decodeURIComponent(String(info)).split(",");
-  return {
-    firmware: (p[0] || "").replace(/^Ver\s*/i, ""),
-    users: Number(p[1]),
-    fingerprints: Number(p[2]),
-    storedLogs: Number(p[3]),
-    ip: p[4] || "",
-    fpAlgorithm: p[5] || "",
-    rest: p.slice(6),
-    raw: String(info),
-  };
-}
-
 /** tiny helper for logging */
 function records_bytes(buf) {
   return buf ? buf.length : 0;
@@ -441,57 +424,43 @@ function parseHttpBuffer(str) {
   };
 }
 
+/**
+ * Thin TCP/HTTP transport for the F18's HTTP-ADMS requests. All protocol and
+ * business logic lives in src/core (shared with the Cloudflare Worker); this
+ * class only frames HTTP bytes, writes the reply, and keeps the optional raw
+ * terminal dump.
+ */
 class HttpAdmsHandler {
   constructor(pushServer, showRaw = false) {
     this.push = pushServer;
     this.showRaw = showRaw;
   }
 
-  reply(res, text = "OK") {
-    return `HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(text)}\r\nConnection: close\r\n\r\n${text}`;
+  reply(status, text = "OK") {
+    const reason = status === 200 ? "OK" : status === 403 ? "Forbidden" : "Internal Server Error";
+    return `HTTP/1.1 ${status} ${reason}\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(text)}\r\nConnection: close\r\n\r\n${text}`;
   }
 
-  feed(session, chunk) {
+  async feed(session, chunk) {
     session.buffer = Buffer.concat([session.buffer, chunk]);
-    const str = session.buffer.toString("latin1");
-    const req = parseHttpBuffer(str);
+    const req = parseHttpBuffer(session.buffer.toString("latin1"));
     if (!req) return; // partial HTTP request: wait for more bytes
+    session.buffer = Buffer.alloc(0);
 
+    let out = { status: 200, body: "OK" };
     try {
-      this.handle(req, session);
+      out = await this.handle(req, session);
     } catch (e) {
       logger.err("HTTP", `Handler error: ${e.message}`);
+      // 500 (not 200): the scanner keeps the records and retries, so nothing is lost.
+      out = { status: 500, body: "ERROR" };
     }
-    // Note: for HTTP we don't reuse the socket after reply (Connection: close).
-    session.buffer = Buffer.alloc(0);
+    if (session.socket.writable) session.socket.write(this.reply(out.status, out.body));
     // end() gracefully flushes the reply; devices are sensitive to destroy()
     session.socket.end();
-    // Slightly delay freeing in case the device needs to read the reply,
-    // and mark online-ness (per-SN) instead of per-connection connect/disconnect
-    this.touchOnline(req, session);
   }
 
-  touchOnline(req, session) {
-    const sn = session.sn;
-    if (!sn) return;
-    clearTimeout(this._offlineTimer && this._offlineTimer[sn]);
-    (this._everSeen = this._everSeen || new Set()).add(sn);
-    // Device polls every ~3-10s; disc is OFFLINE only if NO request at all
-    // arrives within the window (config.offlineAfterSec, default 300s = 5min).
-    const window = this.offlineAfterSec * 1000 || 300000;
-    (this._offlineTimer = this._offlineTimer || {})[sn] = setTimeout(() => {
-      this.push.devices.delete(sn);
-      this.push.handlers.onDevice &&
-        this.push.handlers.onDevice("disconnected", sn);
-      logger.warn(
-        "HTTP",
-        `Device ${sn} offline (no request within ${window / 1000}s)`,
-      );
-      delete this._offlineTimer[sn];
-    }, window);
-  }
-
-  handle(req, session) {
+  async handle(req, session) {
     const { query, body } = req;
     const sn = query.SN || query.sn || session.sn || "";
     if (sn) session.sn = sn;
@@ -507,166 +476,27 @@ class HttpAdmsHandler {
       logger.log("RAW", `     QUERY  : ${qp}`);
       if (body.length) {
         logger.log("RAW", `     BODY (${body.length} bytes, latin1)`);
-        for (const line of body.toString("latin1").split("\n")) {
+        for (const line of body.split("\n")) {
           if (line.trim())
             logger.log("RAW", `       │ ${line.replace(/\t/g, " ⇥ ")}`);
         }
         logger.log(
           "RAW",
-          `     HEX    : ${body.toString("hex").slice(0, 160)}${body.length > 80 ? "…" : ""}`,
+          `     HEX    : ${Buffer.from(body, "latin1").toString("hex").slice(0, 160)}${body.length > 80 ? "…" : ""}`,
         );
       } else {
         logger.log("RAW", `     BODY   : (empty)`);
       }
     }
 
-    // ── Registration / handshake ──
-    if (query.options !== undefined) {
-      if (!this.push.devices.has(sn)) {
-        this.push.devices.set(sn, session);
-        logger.ok(
-          "HTTP",
-          `Device REGISTERED  SN=${sn}  IP=${remote}  ver=${query.pushver || query.push_version || "HTTP-ADMS"}`,
-        );
-        // was it previously known & then dropped (true offline)? → reconnected
-        const wasKnown =
-          (this._everSeen && this._everSeen.has(sn) && !this._offlineTimer) ||
-          (this._everSeen && this._everSeen.has(sn));
-        if (this._everSeen && this._everSeen.has(sn)) {
-          this.push.handlers.onDevice &&
-            this.push.handlers.onDevice("reconnected", sn);
-        } else {
-          (this._everSeen = this._everSeen || new Set()).add(sn);
-          this.push.handlers.onDevice &&
-            this.push.handlers.onDevice("connected", sn);
-        }
-      }
-      // Acknowledge handshake; device follows up with option/get requests
-      session.socket.write(this.reply("OK"));
-      return;
-    }
-
-    // ── Device data pushes (ATTLOG / OPLOG / USER / fingerprint …) ──
-    if (query.table) {
-      this.handleTable(query, body, session, sn);
-      return;
-    }
-
-    // ── Device command polling: GET /iclock/getrequest?SN=... ──
-    // LIVE-VERIFIED: your F18 does NOT push scans by itself — it only polls
-    // getrequest every ~30s. So the SERVER must answer with a command telling
-    // the machine to send its stored attendance log. ADMS 'C:' commands:
-    //   C:DATA UPDATE  AttLog\tAll     → machine posts its entire ATTLOG
-    //   C:DATA QUERY   AttLog\t...     → query by range
-    if (/getrequest/i.test(req.path)) {
-      // The machine reports its own status on some polls: INFO=Ver…,users,fingers,logs,ip,…
-      if (query.INFO && sn) this.push.deviceInfo.set(sn, parseDeviceInfo(query.INFO));
-      // send periodic log-pull (data freshness): every 6th poll (~3 min)
-      this._pollCount = (this._pollCount || 0) + 1;
-      let respondBody = "OK";
-      if (this._pollCount % 1 === 0 && this.pullCommand) {
-        respondBody = this.pullCommand; // e.g. 'C:DATA UPDATE  AttLog\tAll'
-      }
-      session.socket.write(this.reply(respondBody));
-      return;
-    }
-
-    if (query.cmd) {
-      // device is polling for server commands; reply empty OK
-      session.socket.write(this.reply("OK"));
-      return;
-    }
-
-    logger.warn(
-      "HTTP",
-      `Unhandled ${req.method} ${req.path}?${JSON.stringify(query).slice(0, 80)} from ${sn || remote}`,
-    );
-    session.socket.write(this.reply("OK"));
-  }
-
-  handleTable(query, body, session, sn) {
-    const reqId = query.request || query.RequestID || "";
-    const table = String(query.table || "").toUpperCase();
-    const text = body.toString("latin1");
-
-    // Machine may interleave its OPLOG rows with scans; harvest every verbatim
-    // device clock string it sends so scan rows can use machine-given times.
-    // Also REMEMBER it per-SN: scans arriving in LATER bodies (without OPLOG)
-    // must still use the machine's own clock, not the broken seconds field.
-    const oplogTimes = [];
-    for (const line of text.split("\n")) {
-      const m = line.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/);
-      if (m) oplogTimes.push(m[1]);
-    }
-    if (oplogTimes.length && sn) {
-      this.push.lastDeviceClocks.set(sn, oplogTimes[oplogTimes.length - 1]);
-    }
-    const lastDeviceClock =
-      (oplogTimes.length && oplogTimes[oplogTimes.length - 1]) ||
-      (sn && this.push.lastDeviceClocks.get(sn)) ||
-      null;
-
-    if (table === "ATTLOG" || table === "OPLOG") {
-      // Registered OPLOG handling: the device (your F18, confirmed by capture)
-      // sends OPERLOG rows through the SAME table=ATTLOG endpoint as:
-      //   OPLOG <idx>\t<reset s.t.>\t<YYYY-MM-DD HH:MM:SS>\t<oper args>…
-      // Plus actual scans as userid\tseconds\tstatus… — handle both.
-      const records = parseAttLog(Buffer.from(text, "latin1"), reqId)
-        // OPLOG/system rows are internal — not scans; drop them from the feed
-        .filter((r) => r.itemType !== "oplog");
-      for (const r of records) {
-        r.serialNumber = sn;
-        r.deviceIp = (session.remote || "").split(":")[0];
-        r.deviceInfo = this.push.deviceInfo.get(sn) || null;
-        r.pushStamp = query.Stamp || query.stamp || "";
-        r.receivedAt = new Date().toISOString();
-        r.eventType = "attendance";
-        r.statusLabel = humanStatus(r.status);
-        r.verifyModeLabel = humanVerifyMode(r.verifyMode);
-        // ── checkinTime: the machine's OWN timestamp, verbatim ──
-        // Priority:
-        //   1. per-record 24h string the device itself produced (r.device24h)
-        //   2. OPLOG clock string in the SAME body (machine's verbatim clock)
-        //   3. remembered OPLOG clock from an earlier body of this SN
-        //   4. the push header ?stamp= — machine's 24h clock string
-        //   5. fallback: seconds decode — but if that clock is INVALID
-        //      (pre-2020 → broken RTC), show the honest badge, NEVER year-2000
-        if (!r.device24h && lastDeviceClock) r.device24h = lastDeviceClock;
-        if (!r.device24h && query.stamp) {
-          const m = String(query.stamp).match(
-            /(\d{4}-\d{2}-\d{2})[T ]?(\d{2}:\d{2}:\d{2})/,
-          );
-          if (m) r.device24h = m[1] + " " + m[2]; // machine's own 24h string, verbatim
-        }
-        if (!r.device24h) {
-          r.device24h = r.clockInvalid
-            ? "(device clock not set — timestamp invalid)"
-            : r.timestamp.slice(0, 19).replace("T", " ");
-        }
-      }
-      if (records.length) {
-        logger.data(
-          "HTTP",
-          `(${records.length}) attendance records from SN=${sn}`,
-        );
-        this.push.handlers.onAttendance &&
-          this.push.handlers.onAttendance(records, sn);
-      }
-      // (empty polls are the device's normal HTTP keepalive — NOT logged,
-      //  so your terminal only shows scans: what you asked for)
-      // Standard ADMS ack: "OK" alone signals all records accepted
-      session.socket.write(this.reply("OK"));
-      return;
-    }
-
-    // Other tables (USER/OPLOG/BIODATA/fingerprint templates...)
-    if (text.trim()) {
-      logger.log(
-        "HTTP",
-        `DATA table=${table} from ${sn} — ${text.split("\n").length} line(s) received`,
-      );
-    }
-    session.socket.write(this.reply("OK"));
+    return this.push.core.handleAdms({
+      method: req.method,
+      path: req.path,
+      query,
+      body,
+      remoteIp: normalizeIp(session.socket.remoteAddress),
+      fallbackSn: session.sn,
+    });
   }
 }
 

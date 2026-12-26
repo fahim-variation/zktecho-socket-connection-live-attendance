@@ -54,6 +54,29 @@ module.exports = {
   // device-raw-*.log (scans, handshakes and everything else are still logged).
   logDevicePolls: false,
 
+  // ── Dashboard & storage ─────────────────────────────────────────────────────
+  // IANA time zone used for "today", the hourly chart and server-side times.
+  // The scanner's own clock strings are always shown exactly as the machine sent them.
+  timezone: "Asia/Dhaka",
+
+  // Optional: hours east of UTC sent to the scanner in its handshake (6 = Dhaka).
+  // null = send nothing, as before. Only needed when a scanner gets its clock set by the server.
+  deviceTimeZone: null,
+
+  // Optional: minutes added to every time the scanner reports. Use -120 if its clock runs 2 hours ahead.
+  clockCorrectionMin: 0,
+
+  // Optional dashboard password. "" = open to anyone on your network (as before).
+  // When set, the dashboard asks for it once; REST and WebSocket clients send it as
+  //   Authorization: Bearer <token>   or   ?token=<token>
+  dashboardToken: "",
+
+  // Only accept these scanner serial numbers ([] = accept any).
+  allowedSerials: [],
+
+  // Scan history is kept here so the dashboard survives a restart. false = memory only.
+  dataFile: "data/scans.jsonl",
+
   // ── HR API integration ───────────────────────────────────────
   // Every accepted scan is forwarded as:
   //   GET {hrApi.url}?finger_id=<EmployeID>&in_out_time=<checkinTime>
@@ -61,5 +84,8 @@ module.exports = {
     enabled: true,
     url: "https://hr.variationbd.com/api/attendnance",
     timeoutMs: 10000,
+    // A failed delivery is retried after these many seconds, then marked failed
+    // (the dashboard offers "Retry send"). Use [] to try exactly once.
+    retryDelaysSec: [30, 120, 600],
   },
 };
